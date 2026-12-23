@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - 'AstraClient-Android-ARMv7-starter.zip'
+      - 'AstraClient-Android-ARMv7-starter(1).zip'
       - '.github/workflows/build.yml'
 
 jobs:
