@@ -5,7 +5,7 @@ on:
   push:
     paths:
       - 'AstraClient-Android-ARMv7-starter.zip'
-      - '.github/workflows/build-apk.yml'
+      - '.github/workflows/build.yml'
 
 jobs:
   build:
