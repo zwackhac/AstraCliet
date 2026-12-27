@@ -165,7 +165,7 @@ public final class PackRepository {
 
     private static boolean isSafeEntryPath(String path) {
         if (path == null || path.isEmpty() || path.startsWith("/")
-                || path.indexOf('\\\\') >= 0 || path.indexOf(':') >= 0) return false;
+                || path.indexOf('\\') >= 0 || path.indexOf(':') >= 0) return false;
         String[] segments = path.split("/");
         for (String segment : segments) {
             if ("..".equals(segment) || ".".equals(segment)) return false;
