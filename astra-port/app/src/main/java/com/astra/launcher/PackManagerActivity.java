@@ -2,6 +2,8 @@ package com.astra.launcher;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.ActivityNotFoundException;
+import androidx.core.content.FileProvider;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.Gravity;
@@ -143,6 +145,10 @@ public final class PackManagerActivity extends Activity {
             details.setTextSize(14);
             item.addView(details);
             LinearLayout actions = new LinearLayout(this);
+            Button open = new Button(this);
+            open.setText("Open in Minecraft");
+            open.setOnClickListener(v -> openInMinecraft(pack.fileName));
+            actions.addView(open, new LinearLayout.LayoutParams(0, -2, 1));
             Button export = new Button(this);
             export.setText("Export");
             export.setOnClickListener(v -> exportPack(pack.fileName));
@@ -156,6 +162,23 @@ public final class PackManagerActivity extends Activity {
             actions.addView(delete, new LinearLayout.LayoutParams(0, -2, 1));
             item.addView(actions);
             list.addView(item);
+        }
+    }
+
+    private void openInMinecraft(String fileName) {
+        try {
+            java.io.File archive = repository.getArchive(fileName);
+            Uri contentUri = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", archive);
+            Intent intent = new Intent(Intent.ACTION_VIEW);
+            intent.setDataAndType(contentUri, "application/zip");
+            intent.setPackage("com.mojang.minecraftpe");
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(intent);
+            append("Sent " + fileName + " to Minecraft. Confirm the import in-game.");
+        } catch (ActivityNotFoundException error) {
+            append("Minecraft has no compatible pack-import handler. Use Export instead.");
+        } catch (Exception error) {
+            append("Open in Minecraft failed: " + error.getMessage());
         }
     }
 
