@@ -18,6 +18,8 @@ import com.astra.launcher.compat.legacy.script.ScriptRepository;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.List;
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * Basic local ModPE script manager. Scripts run in Rhino's restricted scope;
@@ -28,6 +30,7 @@ public final class ScriptManagerActivity extends Activity {
     private ScriptRepository repository;
     private LinearLayout scriptList;
     private TextView logView;
+    private final Map<String, ModPeScriptSession> activeSessions = new HashMap<>();
 
     @Override
     protected void onCreate(Bundle state) {
@@ -155,7 +158,7 @@ public final class ScriptManagerActivity extends Activity {
         actions.addView(toggle, new LinearLayout.LayoutParams(0, -2, 1));
 
         Button run = new Button(this);
-        run.setText("Run");
+        run.setText(activeSessions.containsKey(script.id) ? "Stop" : "Start");
         run.setEnabled(script.enabled);
         run.setOnClickListener(v -> runScript(script.id));
         actions.addView(run, new LinearLayout.LayoutParams(0, -2, 1));
@@ -178,23 +181,45 @@ public final class ScriptManagerActivity extends Activity {
     }
 
     private void runScript(String id) {
+        ModPeScriptSession existing = activeSessions.remove(id);
+        if (existing != null) {
+            try { existing.dispatch("leaveGame"); }
+            catch (Throwable error) { appendLog("leaveGame error: " + error.getMessage()); }
+            existing.close();
+            appendLog("Stopped " + id);
+            refreshScripts();
+            return;
+        }
         try {
             String source = repository.readSource(id);
-            Object result = RhinoScriptRuntime.evaluate(source, id, new ModPeApi.Host() {
-                @Override public void clientMessage(String message) { appendLog("[script] " + message); }
+            ModPeScriptSession session = new ModPeScriptSession(id, new ModPeApi.Host() {
+                @Override public void clientMessage(String message) { runOnUiThread(() -> appendLog("[script] " + message)); }
                 @Override public double getPlayerX() { return Double.NaN; }
                 @Override public double getPlayerY() { return Double.NaN; }
                 @Override public double getPlayerZ() { return Double.NaN; }
                 @Override public int getTile(int x, int y, int z) { return 0; }
-                @Override public boolean setTile(int x, int y, int z, int blockId, int data) {
-                    return false;
-                }
+                @Override public boolean setTile(int x, int y, int z, int blockId, int data) { return false; }
             });
-            appendLog("Completed " + id + (result == null ? "" : " · result: " + result));
+            session.load(source);
+            activeSessions.put(id, session);
+            session.dispatch("newLevel");
+            appendLog("Started " + id + " · game APIs remain disconnected.");
+            refreshScripts();
         } catch (Throwable error) {
             appendLog("ERROR " + id + ": " + error.getClass().getSimpleName()
                     + " — " + error.getMessage());
         }
+    }
+
+    @Override
+    protected void onPause() {
+        for (Map.Entry<String, ModPeScriptSession> entry : activeSessions.entrySet()) {
+            try { entry.getValue().dispatch("leaveGame"); }
+            catch (Throwable error) { appendLog("leaveGame error: " + error.getMessage()); }
+            entry.getValue().close();
+        }
+        activeSessions.clear();
+        super.onPause();
     }
 
     private void appendLog(String message) {
