@@ -35,9 +35,10 @@ public final class PackRepository {
         public final String version;
         public final String type;
         public final long sizeBytes;
+        public final int manifestCount;
 
         PackInfo(String fileName, String name, String description, String uuid,
-                 String version, String type, long sizeBytes) {
+                 String version, String type, long sizeBytes, int manifestCount) {
             this.fileName = fileName;
             this.name = name;
             this.description = description;
@@ -45,6 +46,7 @@ public final class PackRepository {
             this.version = version;
             this.type = type;
             this.sizeBytes = sizeBytes;
+            this.manifestCount = manifestCount;
         }
     }
 
@@ -116,18 +118,19 @@ public final class PackRepository {
 
     private PackInfo inspectFile(File archive, String fileName) throws IOException {
         byte[] manifest = null;
+        int manifestCount = 0;
         try (ZipInputStream zip = new ZipInputStream(new FileInputStream(archive))) {
             ZipEntry entry;
             while ((entry = zip.getNextEntry()) != null) {
                 String entryName = entry.getName();
-                if (entryName.startsWith("/") || entryName.contains("../")
-                        || entryName.equals("..") || entryName.contains("\\\\")) {
+                if (!isSafeEntryPath(entryName)) {
                     throw new IOException("Unsafe archive entry path");
                 }
                 if (!entry.isDirectory() && (entryName.equals("manifest.json")
                         || entryName.endsWith("/manifest.json"))) {
-                    if (manifest != null) throw new IOException("Multiple manifests found");
-                    manifest = readLimited(zip, MAX_MANIFEST_BYTES);
+                    manifestCount++;
+                    byte[] current = readLimited(zip, MAX_MANIFEST_BYTES);
+                    if (manifest == null) manifest = current;
                 }
                 zip.closeEntry();
             }
@@ -150,10 +153,24 @@ public final class PackRepository {
                 if ("resources".equals(moduleType)) type = "Resource Pack";
                 else if ("data".equals(moduleType) || "script".equals(moduleType)) type = "Behavior Pack";
             }
-            return new PackInfo(fileName, name, description, uuid, version, type, archive.length());
+            if (fileName.toLowerCase().endsWith(".mcaddon") && manifestCount > 1) {
+                type = "Addon bundle · " + manifestCount + " manifests";
+            }
+            return new PackInfo(fileName, name, description, uuid, version, type,
+                    archive.length(), manifestCount);
         } catch (Exception error) {
             throw new IOException("Invalid Bedrock manifest: " + error.getMessage(), error);
         }
+    }
+
+    private static boolean isSafeEntryPath(String path) {
+        if (path == null || path.isEmpty() || path.startsWith("/")
+                || path.indexOf('\\\\') >= 0 || path.indexOf(':') >= 0) return false;
+        String[] segments = path.split("/");
+        for (String segment : segments) {
+            if ("..".equals(segment) || ".".equals(segment)) return false;
+        }
+        return true;
     }
 
     private static byte[] readLimited(InputStream input, int limit) throws IOException {

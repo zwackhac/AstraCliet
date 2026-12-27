@@ -141,7 +141,7 @@ public final class PackManagerActivity extends Activity {
             item.setPadding(0, dp(8), 0, dp(8));
             TextView details = new TextView(this);
             details.setText(pack.name + "\n" + pack.type + " · " + pack.fileName
-                    + "\nVersion: " + pack.version + "\n" + pack.description);
+                    + "\nVersion: " + pack.version + " · " + pack.manifestCount + " manifest(s)\n" + pack.description);
             details.setTextSize(14);
             item.addView(details);
             LinearLayout actions = new LinearLayout(this);
