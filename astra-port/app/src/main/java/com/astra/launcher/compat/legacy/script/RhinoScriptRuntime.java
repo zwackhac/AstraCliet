@@ -7,9 +7,7 @@ import org.mozilla.javascript.Scriptable;
 
 /**
  * Restricted JavaScript runtime foundation for legacy script migration.
- *
- * This runtime intentionally exposes no Android, Java, filesystem, network,
- * or Minecraft objects. It is not a ModPE compatibility layer.
+ * Only the explicitly supplied ModPeApi.Host bridge is visible to scripts.
  */
 public final class RhinoScriptRuntime {
     private static final int MAX_SOURCE_CHARS = 256 * 1024;
@@ -20,7 +18,11 @@ public final class RhinoScriptRuntime {
     }
 
     public static Object evaluate(String source, String sourceName) {
-        if (source == null || source.length() > MAX_SOURCE_CHARS) {
+        return evaluate(source, sourceName, ModPeApi.NO_OP_HOST);
+    }
+
+    public static Object evaluate(String source, String sourceName, ModPeApi.Host host) {
+        if (source == null || source.trim().isEmpty() || source.length() > MAX_SOURCE_CHARS) {
             throw new IllegalArgumentException("Script is empty or exceeds 256 KiB.");
         }
 
@@ -32,6 +34,7 @@ public final class RhinoScriptRuntime {
             context.setClassShutter(className -> false);
 
             Scriptable scope = context.initSafeStandardObjects(null, true);
+            ModPeApi.install(scope, host == null ? ModPeApi.NO_OP_HOST : host);
             return context.evaluateString(
                     scope,
                     source,
