@@ -1,0 +1,207 @@
+package com.astra.launcher;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Bundle;
+import android.view.Gravity;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import com.astra.launcher.compat.legacy.script.ModPeApi;
+import com.astra.launcher.compat.legacy.script.RhinoScriptRuntime;
+import com.astra.launcher.compat.legacy.script.ScriptDescriptor;
+import com.astra.launcher.compat.legacy.script.ScriptRepository;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.List;
+
+/**
+ * Basic local ModPE script manager. Scripts run in Rhino's restricted scope;
+ * game-related APIs remain inert until a verified Minecraft adapter exists.
+ */
+public final class ScriptManagerActivity extends Activity {
+    private static final int REQUEST_IMPORT = 4102;
+    private ScriptRepository repository;
+    private LinearLayout scriptList;
+    private TextView logView;
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        try {
+            repository = new ScriptRepository(this);
+        } catch (IOException error) {
+            finish();
+            return;
+        }
+
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(dp(16), dp(12), dp(16), dp(12));
+
+        TextView title = new TextView(this);
+        title.setText("ASTRA · ModPE Scripts");
+        title.setTextSize(22);
+        title.setGravity(Gravity.CENTER_VERTICAL);
+        root.addView(title, new LinearLayout.LayoutParams(-1, -2));
+
+        Button importButton = new Button(this);
+        importButton.setText("Import .js");
+        importButton.setOnClickListener(v -> openImporter());
+        root.addView(importButton, new LinearLayout.LayoutParams(-1, -2));
+
+        ScrollView scroll = new ScrollView(this);
+        scriptList = new LinearLayout(this);
+        scriptList.setOrientation(LinearLayout.VERTICAL);
+        scroll.addView(scriptList);
+        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+
+        TextView logTitle = new TextView(this);
+        logTitle.setText("Script log");
+        logTitle.setTextSize(16);
+        root.addView(logTitle);
+
+        ScrollView logScroll = new ScrollView(this);
+        logView = new TextView(this);
+        logView.setText("Ready. Game APIs are currently disconnected.");
+        logView.setTextIsSelectable(true);
+        logScroll.addView(logView);
+        root.addView(logScroll, new LinearLayout.LayoutParams(-1, dp(100)));
+
+        setContentView(root);
+        refreshScripts();
+    }
+
+    private void openImporter() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*");
+        startActivityForResult(intent, REQUEST_IMPORT);
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQUEST_IMPORT || resultCode != RESULT_OK || data == null) return;
+        Uri uri = data.getData();
+        if (uri == null) return;
+        String name = queryDisplayName(uri);
+        if (name == null || !name.toLowerCase().endsWith(".js")) {
+            appendLog("Import failed: choose a .js file.");
+            return;
+        }
+        try {
+            InputStream input = getContentResolver().openInputStream(uri);
+            if (input == null) throw new IOException("Cannot open selected file");
+            repository.importScript(name, input);
+            appendLog("Imported: " + name);
+            refreshScripts();
+        } catch (Exception error) {
+            appendLog("Import error: " + error.getMessage());
+        }
+    }
+
+    private String queryDisplayName(Uri uri) {
+        android.database.Cursor cursor = getContentResolver().query(
+                uri, new String[]{android.provider.OpenableColumns.DISPLAY_NAME},
+                null, null, null);
+        if (cursor == null) return null;
+        try {
+            return cursor.moveToFirst() ? cursor.getString(0) : null;
+        } finally {
+            cursor.close();
+        }
+    }
+
+    private void refreshScripts() {
+        scriptList.removeAllViews();
+        List<ScriptDescriptor> scripts = repository.listScripts();
+        if (scripts.isEmpty()) {
+            TextView empty = new TextView(this);
+            empty.setText("No scripts yet. Import a .js file to begin.");
+            scriptList.addView(empty);
+            return;
+        }
+        for (ScriptDescriptor script : scripts) addScriptRow(script);
+    }
+
+    private void addScriptRow(ScriptDescriptor script) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.VERTICAL);
+        row.setPadding(0, dp(8), 0, dp(8));
+
+        TextView name = new TextView(this);
+        name.setText(script.displayName + " · " + (script.sizeBytes / 1024) + " KB");
+        name.setTextSize(16);
+        row.addView(name);
+
+        LinearLayout actions = new LinearLayout(this);
+        actions.setOrientation(LinearLayout.HORIZONTAL);
+
+        Button toggle = new Button(this);
+        toggle.setText(script.enabled ? "Disable" : "Enable");
+        toggle.setOnClickListener(v -> {
+            try {
+                repository.setEnabled(script.id, !script.enabled);
+                refreshScripts();
+            } catch (IOException error) {
+                appendLog("Toggle error: " + error.getMessage());
+            }
+        });
+        actions.addView(toggle, new LinearLayout.LayoutParams(0, -2, 1));
+
+        Button run = new Button(this);
+        run.setText("Run");
+        run.setEnabled(script.enabled);
+        run.setOnClickListener(v -> runScript(script.id));
+        actions.addView(run, new LinearLayout.LayoutParams(0, -2, 1));
+
+        Button delete = new Button(this);
+        delete.setText("Delete");
+        delete.setOnClickListener(v -> {
+            try {
+                repository.deleteScript(script.id);
+                appendLog("Deleted: " + script.id);
+                refreshScripts();
+            } catch (IOException error) {
+                appendLog("Delete error: " + error.getMessage());
+            }
+        });
+        actions.addView(delete, new LinearLayout.LayoutParams(0, -2, 1));
+
+        row.addView(actions);
+        scriptList.addView(row);
+    }
+
+    private void runScript(String id) {
+        try {
+            String source = repository.readSource(id);
+            Object result = RhinoScriptRuntime.evaluate(source, id, new ModPeApi.Host() {
+                @Override public void clientMessage(String message) { appendLog("[script] " + message); }
+                @Override public double getPlayerX() { return Double.NaN; }
+                @Override public double getPlayerY() { return Double.NaN; }
+                @Override public double getPlayerZ() { return Double.NaN; }
+                @Override public int getTile(int x, int y, int z) { return 0; }
+                @Override public boolean setTile(int x, int y, int z, int blockId, int data) {
+                    return false;
+                }
+            });
+            appendLog("Completed " + id + (result == null ? "" : " · result: " + result));
+        } catch (Throwable error) {
+            appendLog("ERROR " + id + ": " + error.getClass().getSimpleName()
+                    + " — " + error.getMessage());
+        }
+    }
+
+    private void appendLog(String message) {
+        logView.append("\n" + message);
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+}
