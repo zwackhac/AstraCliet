@@ -1,0 +1,3 @@
+[submodule "upstream/MCPELauncher"]
+	path = upstream/MCPELauncher
+	url = https://github.com/zhuowei/MCPELauncher.git

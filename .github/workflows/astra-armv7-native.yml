@@ -1,0 +1,29 @@
+name: ASTRA ARMv7 native build
+
+on:
+  push:
+    branches: ["port/**"]
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+jobs:
+  armv7-native:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Android SDK and NDK
+        uses: android-actions/setup-android@v3
+      - name: Install NDK
+        run: sdkmanager "ndk;27.2.12479018"
+      - name: Build ARMv7 probe
+        env:
+          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.2.12479018
+        run: |
+          cd astra-port/native
+          "$ANDROID_NDK_HOME/ndk-build"
+      - name: Verify output ABI
+        run: |
+          test -f astra-port/native/libs/armeabi-v7a/libastra_port_probe.so
+          file astra-port/native/libs/armeabi-v7a/libastra_port_probe.so
