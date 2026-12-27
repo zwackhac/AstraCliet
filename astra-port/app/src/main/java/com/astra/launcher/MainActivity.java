@@ -39,7 +39,7 @@ public final class MainActivity extends Activity {
         launchButton.setText("Launch Minecraft");
         launchButton.setOnClickListener(view -> launchMinecraft());
         LinearLayout.LayoutParams buttonParams = new LinearLayout.LayoutParams(-1, -2);
-        buttonParams.topMargin = dp(18);
+        buttonParams.topMargin = dp(16);
         root.addView(launchButton, buttonParams);
 
         Button scriptsButton = new Button(this);
@@ -47,6 +47,12 @@ public final class MainActivity extends Activity {
         scriptsButton.setOnClickListener(view ->
                 startActivity(new Intent(this, ScriptManagerActivity.class)));
         root.addView(scriptsButton, buttonParams);
+
+        Button packsButton = new Button(this);
+        packsButton.setText("Resource / Behavior Packs");
+        packsButton.setOnClickListener(view ->
+                startActivity(new Intent(this, PackManagerActivity.class)));
+        root.addView(packsButton, buttonParams);
 
         setContentView(root);
         refreshInstallState();
