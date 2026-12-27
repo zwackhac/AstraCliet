@@ -1,0 +1,16 @@
+package com.astra.launcher.compat.legacy.modpe;
+
+/** Historical ModPE entity numeric IDs. Not guaranteed to match modern Bedrock. */
+public final class EntityType {
+    private EntityType() {}
+    public static final int CHICKEN=10, COW=11, PIG=12, SHEEP=13, WOLF=14,
+        VILLAGER=15, MUSHROOM_COW=16, SQUID=17, RABBIT=18, BAT=19,
+        IRON_GOLEM=20, SNOW_GOLEM=21, OCELOT=22, ZOMBIE=32, CREEPER=33,
+        SKELETON=34, SPIDER=35, PIG_ZOMBIE=36, SLIME=37, ENDERMAN=38,
+        SILVERFISH=39, CAVE_SPIDER=40, GHAST=41, LAVA_SLIME=42, BLAZE=43,
+        ZOMBIE_VILLAGER=44, ITEM=64, PRIMED_TNT=65, FALLING_BLOCK=66,
+        EXPERIENCE_POTION=68, EXPERIENCE_ORB=69, FISHING_HOOK=77, ARROW=80,
+        SNOWBALL=81, EGG=82, PAINTING=83, MINECART=84, FIREBALL=85,
+        THROWN_POTION=86, BOAT=90, LIGHTNING_BOLT=93, SMALL_FIREBALL=94,
+        PLAYER=63;
+}

@@ -1,0 +1,130 @@
+package com.astra.launcher.compat.legacy.script;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
+
+/**
+ * Storage-only migration of BlockLauncher's script library.
+ * It deliberately does not execute JavaScript or expose Minecraft internals.
+ */
+public final class ScriptRepository {
+    public static final int MAX_SCRIPT_BYTES = 1024 * 1024;
+    private static final String PREFS = "astra_legacy_scripts";
+    private final File directory;
+    private final SharedPreferences preferences;
+
+    public ScriptRepository(Context context) throws IOException {
+        Context app = context.getApplicationContext();
+        directory = new File(app.getFilesDir(), "legacy-modpe-scripts");
+        if (!directory.exists() && !directory.mkdirs()) {
+            throw new IOException("Cannot create script directory");
+        }
+        preferences = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+    }
+
+    public synchronized ScriptDescriptor importScript(String fileName, InputStream input)
+            throws IOException {
+        String id = normalizeId(fileName);
+        File target = new File(directory, id);
+        File temp = File.createTempFile("script-", ".tmp", directory);
+        try {
+            try (InputStream in = input; FileOutputStream out = new FileOutputStream(temp)) {
+                byte[] buffer = new byte[8192];
+                int count;
+                int total = 0;
+                while ((count = in.read(buffer)) != -1) {
+                    total += count;
+                    if (total > MAX_SCRIPT_BYTES) {
+                        throw new IOException("Script exceeds 1 MiB limit");
+                    }
+                    out.write(buffer, 0, count);
+                }
+                out.getFD().sync();
+            }
+            if (!temp.renameTo(target)) {
+                try (FileInputStream in = new FileInputStream(temp);
+                     FileOutputStream out = new FileOutputStream(target)) {
+                    byte[] buffer = new byte[8192];
+                    int count;
+                    while ((count = in.read(buffer)) != -1) out.write(buffer, 0, count);
+                    out.getFD().sync();
+                }
+            }
+            return describe(id, target);
+        } finally {
+            //noinspection ResultOfMethodCallIgnored
+            temp.delete();
+        }
+    }
+
+    public synchronized String readSource(String fileName) throws IOException {
+        File file = scriptFile(fileName);
+        if (!file.isFile() || file.length() > MAX_SCRIPT_BYTES) {
+            throw new IOException("Script is missing or too large");
+        }
+        try (FileInputStream in = new FileInputStream(file);
+             ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            byte[] buffer = new byte[8192];
+            int count;
+            while ((count = in.read(buffer)) != -1) out.write(buffer, 0, count);
+            return new String(out.toByteArray(), StandardCharsets.UTF_8);
+        }
+    }
+
+    public synchronized List<ScriptDescriptor> listScripts() {
+        File[] files = directory.listFiles((dir, name) ->
+                name.endsWith(".js") && new File(dir, name).isFile());
+        List<ScriptDescriptor> result = new ArrayList<>();
+        if (files != null) {
+            for (File file : files) result.add(describe(file.getName(), file));
+        }
+        Collections.sort(result, Comparator.comparing(item -> item.id.toLowerCase()));
+        return result;
+    }
+
+    public synchronized void setEnabled(String fileName, boolean enabled) throws IOException {
+        File file = scriptFile(fileName);
+        if (!file.isFile()) throw new IOException("Script not found");
+        preferences.edit().putBoolean(file.getName(), enabled).apply();
+    }
+
+    public synchronized boolean isEnabled(String fileName) throws IOException {
+        File file = scriptFile(fileName);
+        return file.isFile() && preferences.getBoolean(file.getName(), false);
+    }
+
+    public synchronized void deleteScript(String fileName) throws IOException {
+        File file = scriptFile(fileName);
+        if (file.exists() && !file.delete()) throw new IOException("Cannot delete script");
+        preferences.edit().remove(file.getName()).apply();
+    }
+
+    private ScriptDescriptor describe(String id, File file) {
+        return new ScriptDescriptor(id, file, preferences.getBoolean(id, false));
+    }
+
+    private File scriptFile(String fileName) throws IOException {
+        return new File(directory, normalizeId(fileName));
+    }
+
+    private static String normalizeId(String input) throws IOException {
+        if (input == null) throw new IOException("Missing script filename");
+        String name = new File(input).getName();
+        if (!name.equals(input) || name.contains("..") || !name.matches("[A-Za-z0-9_. -]+\\.js")) {
+            throw new IOException("Only simple .js filenames are allowed");
+        }
+        return name;
+    }
+}

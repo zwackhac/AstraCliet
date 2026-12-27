@@ -1,0 +1,39 @@
+# ASTRA BlockLauncher port
+
+This repository tracks the original BlockLauncher source as a pinned Git submodule at
+`upstream/MCPELauncher`. The upstream project is archived; update the pinned commit
+deliberately rather than tracking a moving branch.
+
+## Current implementation
+
+- [x] Preserve the upstream source and history as a pinned Git submodule.
+- [x] Add a modern Gradle Android application shell.
+- [x] Detect and launch an installed Minecraft Bedrock package.
+- [x] Restrict the Android APK native ABI to `armeabi-v7a`.
+- [x] Add a small native ABI probe using modern NDK build settings.
+- [x] Add GitHub Actions workflows for native and APK builds.
+- [ ] Migrate independent BlockLauncher Java modules into Gradle.
+- [ ] Replace obsolete support libraries and old Android APIs.
+- [ ] Port the legacy native engine and validate it against a supported game interface.
+
+## Build
+
+The APK is built in GitHub Actions using Gradle 8.9, Android Gradle Plugin 8.7.3,
+JDK 17 and Android NDK 27.2. The output is an ARMv7 debug APK.
+
+## Compatibility boundary
+
+The first APK is only a launcher shell: it detects `com.mojang.minecraftpe`
+and starts its regular launch activity. It does not inject code, patch game files,
+or claim BlockLauncher mod compatibility.
+
+The upstream native engine references private Minecraft/FM0D libraries and
+version-sensitive native symbols. Those components are not bundled here and
+must not be assumed compatible with Minecraft 26.71.
+
+## Licensing
+
+Most upstream code is Apache-2.0, but the upstream README identifies third-party
+components under separate licenses, including EPL and LGPL components. Review
+individual licenses before redistributing any copied or modified component.
+Do not add proprietary Minecraft or FMOD libraries to this repository.
