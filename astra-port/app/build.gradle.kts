@@ -36,3 +36,8 @@ android {
         }
     }
 }
+
+dependencies {
+    // Runtime only; legacy ModPE APIs are not exposed to scripts yet.
+    implementation("org.mozilla:rhino:1.9.2")
+}
