@@ -36,6 +36,30 @@ public final class ModPeEventDispatcherTest {
     }
 
     @Test
+    public void rejectsTooManyAndNonFiniteArguments() {
+        try {
+            new ModPeEvent("procCmd", 1, 2, 3, 4, 5, 6, 7, 8, 9);
+            fail("More than eight arguments must be rejected");
+        } catch (IllegalArgumentException expected) {
+            assertTrue(expected.getMessage().contains("Too many"));
+        }
+
+        try {
+            new ModPeEvent("modTick", Double.NaN);
+            fail("NaN must be rejected");
+        } catch (IllegalArgumentException expected) {
+            assertTrue(expected.getMessage().contains("Event arguments"));
+        }
+
+        try {
+            new ModPeEvent("modTick", Float.POSITIVE_INFINITY);
+            fail("Infinite values must be rejected");
+        } catch (IllegalArgumentException expected) {
+            assertTrue(expected.getMessage().contains("Event arguments"));
+        }
+    }
+
+    @Test
     public void dispatchesValidatedEventToLoadedScripts() {
         ModPeScriptSource source = new ModPeScriptSource() {
             @Override public List<ScriptDescriptor> listScripts() {
