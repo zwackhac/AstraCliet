@@ -80,6 +80,29 @@ public final class ModPeScriptManagerTest {
         }
     }
 
+    @Test
+    public void rejectsUnknownCallbackNamesBeforeDispatch() {
+        ModPeScriptManager manager = new ModPeScriptManager(new RecordingHost());
+        manager.register("one.js", "function modTick() { clientMessage('tick'); }");
+        try {
+            manager.dispatch("arbitraryHostMethod");
+            fail("Unknown callback must be rejected");
+        } catch (IllegalArgumentException expected) {
+            assertTrue(expected.getMessage().contains("arbitraryHostMethod"));
+        }
+        assertEquals(1, manager.size());
+        manager.close();
+    }
+
+    @Test
+    public void callbackRegistryContainsExpectedLifecycleNames() {
+        assertTrue(ModPeCallbackRegistry.isSupportedName("newLevel"));
+        assertTrue(ModPeCallbackRegistry.isSupportedName("leaveGame"));
+        assertTrue(ModPeCallbackRegistry.isSupportedName("modTick"));
+        assertFalse(ModPeCallbackRegistry.isSupportedName("constructor"));
+        assertFalse(ModPeCallbackRegistry.isSupportedName(null));
+    }
+
     private static final class RecordingHost implements ModPeApi.Host {
         String lastMessage;
 
