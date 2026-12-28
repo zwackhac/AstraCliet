@@ -19,6 +19,7 @@ import java.util.zip.ZipFile;
 public final class ApkPatchInspector {
     private static final long MAX_APK_BYTES = 512L * 1024L * 1024L;
     private static final int MAX_ENTRIES = 20000;
+    private static final int ELF_HEADER_BYTES = 64;
 
     private ApkPatchInspector() { }
 
@@ -31,7 +32,6 @@ public final class ApkPatchInspector {
             return "APK inspection failed: " + exception.getClass().getSimpleName()
                     + " — " + safe(exception.getMessage());
         } finally {
-            // The temporary copy is removed even if parsing fails.
             //noinspection ResultOfMethodCallIgnored
             temp.delete();
         }
@@ -63,6 +63,7 @@ public final class ApkPatchInspector {
         boolean hasMinecraft = false;
         boolean hasFmod = false;
         String minecraftLibrarySha256 = "unavailable";
+        String minecraftElfAbi = "unavailable";
         int entryCount = 0;
 
         try (ZipFile zip = new ZipFile(apk)) {
@@ -81,6 +82,11 @@ public final class ApkPatchInspector {
                     if (name.endsWith("/libminecraftpe.so")) {
                         hasMinecraft = true;
                         minecraftLibrarySha256 = hashEntry(zip, entry);
+                        try {
+                            minecraftElfAbi = ElfIdentityInspector.inspect(readElfHeader(zip, entry)).abi;
+                        } catch (IllegalArgumentException invalidElf) {
+                            minecraftElfAbi = "invalid: " + safe(invalidElf.getMessage());
+                        }
                     }
                     if (name.endsWith("/libfmod.so") || name.endsWith("/libfmodL.so")) hasFmod = true;
                 }
@@ -100,7 +106,7 @@ public final class ApkPatchInspector {
                 : Build.VERSION.SDK_INT >= 28 ? String.valueOf(packageInfo.getLongVersionCode())
                 : String.valueOf(packageInfo.versionCode);
 
-        String detectedAbi = hasArmv7 ? "armeabi-v7a" : "";
+        String detectedAbi = "armeabi-v7a".equals(minecraftElfAbi) ? minecraftElfAbi : "";
         NativePatchProfile profile = NativePatchProfileRegistry.find(
                 packageName, versionCode, detectedAbi, minecraftLibrarySha256);
         NativePatchCompatibility.Result compatibility = NativePatchCompatibility.evaluate(
@@ -117,6 +123,7 @@ public final class ApkPatchInspector {
                 + "\nARM64 libraries: " + hasArm64
                 + "\nlibminecraftpe.so: " + hasMinecraft
                 + "\nlibminecraftpe.so SHA-256: " + minecraftLibrarySha256
+                + "\nlibminecraftpe.so ELF ABI: " + minecraftElfAbi
                 + "\nFMOD library: " + hasFmod
                 + "\nNative libraries:\n" + (nativeLibraries.length() == 0 ? "none found" : nativeLibraries)
                 + "\nDevice ABIs: " + java.util.Arrays.toString(Build.SUPPORTED_ABIS)
@@ -124,6 +131,20 @@ public final class ApkPatchInspector {
                 + "\nPatch compatibility: " + (compatibility.allowed ? "approved" : "BLOCKED")
                 + "\nCompatibility reason: " + compatibility.reason
                 + "\nPatch status: not patched; this is metadata and library inventory only.";
+    }
+
+    private static byte[] readElfHeader(ZipFile zip, ZipEntry entry) throws Exception {
+        byte[] header = new byte[ELF_HEADER_BYTES];
+        int offset = 0;
+        try (InputStream input = zip.getInputStream(entry)) {
+            while (offset < header.length) {
+                int count = input.read(header, offset, header.length - offset);
+                if (count == -1) break;
+                offset += count;
+            }
+        }
+        if (offset < 52) throw new IllegalArgumentException("Truncated ELF header");
+        return offset == header.length ? header : java.util.Arrays.copyOf(header, offset);
     }
 
     private static String hashEntry(ZipFile zip, ZipEntry entry) throws Exception {
