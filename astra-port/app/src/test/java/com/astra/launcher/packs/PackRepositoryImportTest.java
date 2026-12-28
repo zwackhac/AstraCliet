@@ -1,0 +1,101 @@
+package com.astra.launcher.packs;
+
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
+
+import static org.junit.Assert.*;
+
+public final class PackRepositoryImportTest {
+    @Rule public final TemporaryFolder temporaryFolder = new TemporaryFolder();
+
+    @Test
+    public void importsMcpackAndReadsManifestMetadata() throws Exception {
+        PackRepository repository = new PackRepository(new File(temporaryFolder.getRoot(), "packs"));
+
+        PackRepository.PackInfo info = repository.importArchive(
+                "sample.MCPACK", archive("First Pack", "resources"));
+
+        assertEquals("First Pack", info.name);
+        assertEquals("Resource Pack", info.type);
+        assertEquals(1, info.manifestCount);
+        assertTrue(info.sizeBytes > 0);
+        assertTrue(repository.getArchive("sample.MCPACK").isFile());
+        assertEquals(1, repository.list().size());
+    }
+
+    @Test
+    public void rejectsCorruptArchiveWithoutReplacingExistingPack() throws Exception {
+        PackRepository repository = new PackRepository(new File(temporaryFolder.getRoot(), "packs"));
+        repository.importArchive("sample.mcpack", archive("Good Pack", "resources"));
+
+        try {
+            repository.importArchive("sample.mcpack",
+                    new ByteArrayInputStream("not a zip".getBytes(StandardCharsets.UTF_8)));
+            fail("Expected corrupt archive to be rejected");
+        } catch (IOException expected) {
+            assertTrue(expected.getMessage().contains("Invalid pack archive")
+                    || expected.getMessage().contains("manifest.json"));
+        }
+
+        List<PackRepository.PackInfo> packs = repository.list();
+        assertEquals(1, packs.size());
+        assertEquals("Good Pack", packs.get(0).name);
+    }
+
+    @Test
+    public void rejectsArchiveWithoutManifest() throws Exception {
+        PackRepository repository = new PackRepository(new File(temporaryFolder.getRoot(), "packs"));
+        try {
+            repository.importArchive("empty.mcpack", zipWithEntry("readme.txt", "no manifest"));
+            fail("Expected missing manifest to be rejected");
+        } catch (IOException expected) {
+            assertTrue(expected.getMessage().contains("manifest.json"));
+        }
+        assertTrue(repository.list().isEmpty());
+    }
+
+    @Test
+    public void rejectsOversizedArchiveBeforeInspectingIt() throws Exception {
+        PackRepository repository = new PackRepository(new File(temporaryFolder.getRoot(), "packs"));
+        byte[] oversized = new byte[PackRepository.MAX_ARCHIVE_BYTES + 1];
+        try {
+            repository.importArchive("large.mcpack", new ByteArrayInputStream(oversized));
+            fail("Expected oversized archive to be rejected");
+        } catch (IOException expected) {
+            assertTrue(expected.getMessage().contains("64 MiB"));
+        }
+        assertTrue(repository.list().isEmpty());
+    }
+
+    private static ByteArrayInputStream archive(String name, String moduleType) throws Exception {
+        String manifest = "{\"format_version\":2,\"header\":{"
+                + "\"name\":\"" + name + "\","
+                + "\"description\":\"integration test\","
+                + "\"uuid\":\"11111111-1111-4111-8111-111111111111\","
+                + "\"version\":[1,0,0]},"
+                + "\"modules\":[{\"type\":\"" + moduleType + "\","
+                + "\"uuid\":\"22222222-2222-4222-8222-222222222222\","
+                + "\"version\":[1,0,0]}]}";
+        return zipWithEntry("manifest.json", manifest);
+    }
+
+    private static ByteArrayInputStream zipWithEntry(String path, String value) throws Exception {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (ZipOutputStream zip = new ZipOutputStream(bytes)) {
+            zip.putNextEntry(new ZipEntry(path));
+            zip.write(value.getBytes(StandardCharsets.UTF_8));
+            zip.closeEntry();
+        }
+        return new ByteArrayInputStream(bytes.toByteArray());
+    }
+}
