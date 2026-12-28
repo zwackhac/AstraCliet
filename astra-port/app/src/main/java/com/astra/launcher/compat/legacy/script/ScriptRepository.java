@@ -38,9 +38,19 @@ public final class ScriptRepository implements ModPeScriptSource {
         preferences = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
 
+    ScriptRepository(File directory) throws IOException {
+        if (directory == null) throw new IOException("Missing script directory");
+        this.directory = directory;
+        if (!this.directory.exists() && !this.directory.mkdirs()) {
+            throw new IOException("Cannot create script directory");
+        }
+        this.preferences = null;
+    }
+
     public synchronized ScriptDescriptor importScript(String fileName, InputStream input)
             throws IOException {
         String id = normalizeId(fileName);
+        if (input == null) throw new IOException("Missing script content");
         File target = new File(directory, id);
         File temp = File.createTempFile("script-", ".tmp", directory);
         try {
@@ -102,22 +112,25 @@ public final class ScriptRepository implements ModPeScriptSource {
     public synchronized void setEnabled(String fileName, boolean enabled) throws IOException {
         File file = scriptFile(fileName);
         if (!file.isFile()) throw new IOException("Script not found");
+        if (preferences == null) throw new IOException("Enabled state storage is unavailable");
         preferences.edit().putBoolean(file.getName(), enabled).apply();
     }
 
     public synchronized boolean isEnabled(String fileName) throws IOException {
         File file = scriptFile(fileName);
-        return file.isFile() && preferences.getBoolean(file.getName(), false);
+        return file.isFile() && preferences != null
+                && preferences.getBoolean(file.getName(), false);
     }
 
     public synchronized void deleteScript(String fileName) throws IOException {
         File file = scriptFile(fileName);
         if (file.exists() && !file.delete()) throw new IOException("Cannot delete script");
-        preferences.edit().remove(file.getName()).apply();
+        if (preferences != null) preferences.edit().remove(file.getName()).apply();
     }
 
     private ScriptDescriptor describe(String id, File file) {
-        return new ScriptDescriptor(id, file, preferences.getBoolean(id, false));
+        return new ScriptDescriptor(id, file,
+                preferences != null && preferences.getBoolean(id, false));
     }
 
     private File scriptFile(String fileName) throws IOException {
@@ -127,7 +140,7 @@ public final class ScriptRepository implements ModPeScriptSource {
     private static String normalizeId(String input) throws IOException {
         if (input == null) throw new IOException("Missing script filename");
         String name = new File(input).getName();
-        if (!name.equals(input) || name.contains("..")
+        if (!name.equals(input) || name.contains("..") || name.length() <= 3
                 || !name.toLowerCase(Locale.ROOT).endsWith(".js")) {
             throw new IOException("Only simple .js filenames are allowed");
         }
