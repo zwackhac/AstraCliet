@@ -25,6 +25,8 @@ import java.util.zip.ZipInputStream;
 public final class PackRepository {
     public static final int MAX_ARCHIVE_BYTES = 64 * 1024 * 1024;
     private static final int MAX_MANIFEST_BYTES = 256 * 1024;
+    private static final int MAX_ARCHIVE_ENTRIES = 10_000;
+    private static final long MAX_UNCOMPRESSED_BYTES = 256L * 1024 * 1024;
     private final File directory;
 
     public static final class PackInfo {
@@ -119,18 +121,48 @@ public final class PackRepository {
     private PackInfo inspectFile(File archive, String fileName) throws IOException {
         byte[] manifest = null;
         int manifestCount = 0;
+        long expandedBytes = 0;
+        int entryCount = 0;
         try (ZipInputStream zip = new ZipInputStream(new FileInputStream(archive))) {
             ZipEntry entry;
+            byte[] buffer = new byte[8192];
             while ((entry = zip.getNextEntry()) != null) {
+                if (++entryCount > MAX_ARCHIVE_ENTRIES) {
+                    throw new IOException("Archive contains too many entries");
+                }
                 String entryName = entry.getName();
                 if (!isSafeEntryPath(entryName)) {
                     throw new IOException("Unsafe archive entry path");
                 }
-                if (!entry.isDirectory() && (entryName.equals("manifest.json")
-                        || entryName.endsWith("/manifest.json"))) {
-                    manifestCount++;
-                    byte[] current = readLimited(zip, MAX_MANIFEST_BYTES);
-                    if (manifest == null) manifest = current;
+                boolean isManifest = !entry.isDirectory()
+                        && (entryName.equals("manifest.json")
+                        || entryName.endsWith("/manifest.json"));
+                if (isManifest) manifestCount++;
+
+                java.io.ByteArrayOutputStream manifestOutput = isManifest
+                        ? new java.io.ByteArrayOutputStream() : null;
+                int count;
+                while ((count = zip.read(buffer)) != -1) {
+                    expandedBytes += count;
+                    if (expandedBytes > MAX_UNCOMPRESSED_BYTES) {
+                        throw new IOException("Archive expands beyond 256 MiB");
+                    }
+                    if (manifestOutput != null) {
+                        if (manifestOutput.size() + count > MAX_MANIFEST_BYTES) {
+                            throw new IOException("Manifest exceeds size limit");
+                        }
+                        manifestOutput.write(buffer, 0, count);
+                    }
+                }
+                if (manifestOutput != null && manifest == null) {
+                    manifest = manifestOutput.toByteArray();
+                }
+                zip.closeEntry();
+            }
+        } catch (IOException error) {
+            throw new IOException("Invalid pack archive: " + error.getMessage(), error);
+        }
+        if (manifest == null) manifest = current;
                 }
                 zip.closeEntry();
             }
