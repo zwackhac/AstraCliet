@@ -48,6 +48,11 @@ public final class MainActivity extends Activity {
                 startActivity(new Intent(this, ScriptManagerActivity.class)));
         root.addView(scriptsButton, buttonParams);
 
+        Button inspectApkButton = new Button(this);
+        inspectApkButton.setText("Inspect MCPE APK (offline)");
+        inspectApkButton.setOnClickListener(view -> chooseApkForInspection());
+        root.addView(inspectApkButton, buttonParams);
+
         Button packsButton = new Button(this);
         packsButton.setText("Resource / Behavior Packs");
         packsButton.setOnClickListener(view ->
@@ -73,6 +78,21 @@ public final class MainActivity extends Activity {
                 + "\n\n" + NativePortBridge.getBuildInfo()
                 + "\n\n" + NativeEngineBridge.getStatus());
         launchButton.setEnabled(installed);
+    }
+
+    private void chooseApkForInspection() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("application/vnd.android.package-archive");
+        startActivityForResult(intent, 7101);
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == 7101 && resultCode == RESULT_OK && data != null && data.getData() != null) {
+            status.setText(ApkPatchInspector.inspect(this, data.getData()));
+        }
     }
 
     private void launchMinecraft() {
