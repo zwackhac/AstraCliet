@@ -38,6 +38,18 @@ Host: player coordinates are unavailable, tile reads return the inert default,
 and tile writes return false. The runtime can load scripts and exercise
 launcher-side callback dispatch tests, but cannot modify the Minecraft world.
 
+
+## Launcher event bridge
+
+`ModPeRuntimeEventBridge` now owns a bounded `ModPeEventQueue`
+for one runtime lifecycle. The script manager starts and stops the bridge with
+its existing Start enabled / Stop all actions. The bridge rejects posts before
+start and after stop, drains only when explicitly called by a host-selected
+thread, and clears queued events before dispatching `leaveGame` during
+shutdown. The Activity does not currently post or drain Minecraft events:
+there is still no verified Bedrock event source, so this integration only
+establishes lifecycle and queue ownership, not live in-game callbacks.
+
 ## Safety / compatibility gate
 
 Do not add guessed offsets, guessed JNI prototypes, or guessed native function
