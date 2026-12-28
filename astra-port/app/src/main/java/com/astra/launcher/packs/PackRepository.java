@@ -162,13 +162,7 @@ public final class PackRepository {
         } catch (IOException error) {
             throw new IOException("Invalid pack archive: " + error.getMessage(), error);
         }
-        if (manifest == null) manifest = current;
-                }
-                zip.closeEntry();
-            }
-        } catch (IOException error) {
-            throw new IOException("Invalid pack archive: " + error.getMessage(), error);
-        }
+        if (manifest == null) throw new IOException("manifest.json not found");
         if (manifest == null) throw new IOException("manifest.json not found");
         try {
             JSONObject root = new JSONObject(new String(manifest, StandardCharsets.UTF_8));
