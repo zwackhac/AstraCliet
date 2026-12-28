@@ -212,7 +212,7 @@ public final class ScriptManagerActivity extends Activity {
         delete.setText("Delete");
         delete.setOnClickListener(v -> {
             try {
-                if (runtimeController != null) {
+                if (runtimeBridge != null) {
                     appendLog("Stop the runtime before deleting scripts.");
                     return;
                 }
@@ -229,7 +229,7 @@ public final class ScriptManagerActivity extends Activity {
     }
 
     private void startEnabledScripts() {
-        if (runtimeController != null) {
+        if (runtimeBridge != null) {
             appendLog("Runtime is already active.");
             return;
         }
@@ -247,9 +247,10 @@ public final class ScriptManagerActivity extends Activity {
         };
         ModPeRuntimeController candidate = new ModPeRuntimeController(
                 repository, disconnectedHost);
+        ModPeRuntimeEventBridge candidateBridge = new ModPeRuntimeEventBridge(candidate);
         try {
-            ModPeRuntimeController.StartReport report = candidate.startEnabledScripts();
-            runtimeController = candidate;
+            ModPeRuntimeController.StartReport report = candidateBridge.start();
+            runtimeBridge = candidateBridge;
             startEnabledButton.setEnabled(false);
             stopAllButton.setEnabled(true);
             appendLog("Runtime started · loaded " + report.loaded
@@ -264,9 +265,9 @@ public final class ScriptManagerActivity extends Activity {
     }
 
     private void stopRuntime() {
-        ModPeRuntimeController current = runtimeController;
+        ModPeRuntimeEventBridge current = runtimeBridge;
         if (current == null) return;
-        runtimeController = null;
+        runtimeBridge = null;
         try {
             com.astra.launcher.compat.legacy.script.ModPeScriptManager.DispatchReport report =
                     current.stop();
