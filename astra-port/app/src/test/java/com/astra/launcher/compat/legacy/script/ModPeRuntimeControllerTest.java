@@ -32,6 +32,12 @@ public final class ModPeRuntimeControllerTest {
     @Test
     public void reportsLoadFailuresAndKeepsHealthyScriptsRunning() {
         FakeSource source = new FakeSource() {
+            @Override public List<ScriptDescriptor> listScripts() {
+                return Arrays.asList(
+                        new ScriptDescriptor("broken.js", new File("broken.js"), true),
+                        new ScriptDescriptor("one.js", new File("one.js"), true));
+            }
+
             @Override public String readSource(String id) throws IOException {
                 if ("broken.js".equals(id)) return "var broken = ;";
                 return super.readSource(id);
