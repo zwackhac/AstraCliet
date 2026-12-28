@@ -136,14 +136,14 @@ public final class PackRepositoryImportTest {
     }
 
     private static String manifest(String name, String moduleType) {
-        return "{\\"format_version\\":2,\\"header\\":{"
-                + "\\"name\\":\\"" + name + "\\","
-                + "\\"description\\":\\"integration test\\","
-                + "\\"uuid\\":\\"11111111-1111-4111-8111-111111111111\\","
-                + "\\"version\\":[1,0,0]},"
-                + "\\"modules\\":[{\\"type\\":\\"" + moduleType + "\\","
-                + "\\"uuid\\":\\"22222222-2222-4222-8222-222222222222\\","
-                + "\\"version\\":[1,0,0]}]}";
+        return "{\"format_version\":2,\"header\":{"
+                + "\"name\":\"" + name + "\","
+                + "\"description\":\"integration test\","
+                + "\"uuid\":\"11111111-1111-4111-8111-111111111111\","
+                + "\"version\":[1,0,0]},"
+                + "\"modules\":[{\"type\":\"" + moduleType + "\","
+                + "\"uuid\":\"22222222-2222-4222-8222-222222222222\","
+                + "\"version\":[1,0,0]}]}";
     }
 
     private static ByteArrayInputStream archive(String name, String moduleType) throws Exception {
