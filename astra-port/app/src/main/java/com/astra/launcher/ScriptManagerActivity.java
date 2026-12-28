@@ -190,6 +190,7 @@ public final class ScriptManagerActivity extends Activity {
             refreshScripts();
             return;
         }
+        ModPeScriptSession pendingSession = null;
         try {
             String source = repository.readSource(id);
             ModPeScriptSession session = new ModPeScriptSession(id, new ModPeApi.Host() {
@@ -200,6 +201,7 @@ public final class ScriptManagerActivity extends Activity {
                 @Override public int getTile(int x, int y, int z) { return 0; }
                 @Override public boolean setTile(int x, int y, int z, int blockId, int data) { return false; }
             });
+            pendingSession = session;
             session.load(source);
             // Do not publish a session as running until its startup callback succeeds.
             session.dispatch("newLevel");
@@ -208,8 +210,7 @@ public final class ScriptManagerActivity extends Activity {
             refreshScripts();
         } catch (Throwable error) {
             // A failed load/start must not leave an unreachable Rhino scope behind.
-            ModPeScriptSession failedSession = activeSessions.remove(id);
-            if (failedSession != null) failedSession.close();
+            if (pendingSession != null) pendingSession.close();
             appendLog("ERROR " + id + ": " + error.getClass().getSimpleName()
                     + " — " + error.getMessage());
             refreshScripts();
