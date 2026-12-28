@@ -29,6 +29,22 @@ public final class ModPeEventSourceControllerTest {
     }
 
     @Test
+    public void lateEventAfterStopIsRejectedAndNeverRunsScript() {
+        RecordingHost host = new RecordingHost();
+        FakeEventSource source = new FakeEventSource();
+        ModPeEventSourceController controller = new ModPeEventSourceController(
+                source, bridge(host));
+        controller.start();
+
+        controller.stop();
+        source.emit(new ModPeEvent("procCmd", "too-late"));
+
+        assertTrue(host.messages.isEmpty());
+        assertEquals(0, controller.drain(8).processed);
+        assertFalse(controller.isStarted());
+    }
+
+    @Test
     public void eventEmittedDuringSourceStartIsQueuedUntilDrain() {
         RecordingHost host = new RecordingHost();
         FakeEventSource source = new FakeEventSource();
