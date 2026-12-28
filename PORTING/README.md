@@ -12,6 +12,7 @@ deliberately rather than tracking a moving branch.
 - [x] Restrict the Android APK native ABI to `armeabi-v7a`.
 - [x] Add a small native ABI probe using modern NDK build settings.
 - [x] Add GitHub Actions workflows for native and APK builds.
+- [x] Add JVM tests and a GitHub Actions workflow for the restricted legacy script session.
 - [ ] Migrate independent BlockLauncher Java modules into Gradle.
 - [ ] Replace obsolete support libraries and old Android APIs.
 - [ ] Port the legacy native engine and validate it against a supported game interface.
@@ -38,6 +39,10 @@ components under separate licenses, including EPL and LGPL components. Review
 individual licenses before redistributing any copied or modified component.
 Do not add proprietary Minecraft or FMOD libraries to this repository.
 
+
+## Legacy script test coverage
+
+The Android module includes JVM tests for allow-listed callback dispatch, the small host API surface, rejection of unknown callbacks, and recovery after a syntax error. The test workflow runs `:app:testDebugUnitTest` on pushes to the ARMv7 port branch. These tests validate the isolated Rhino compatibility layer only; they do not validate Minecraft integration.
 
 ## Native bridge status
 
