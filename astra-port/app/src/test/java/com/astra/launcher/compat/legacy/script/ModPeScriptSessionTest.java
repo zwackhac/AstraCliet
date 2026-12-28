@@ -43,6 +43,19 @@ public final class ModPeScriptSessionTest {
     }
 
     @Test
+    public void rejectsFractionalBlockCoordinates() {
+        ModPeScriptSession session = new ModPeScriptSession("fractional-coordinate.js", new RecordingHost());
+        try {
+            session.load("getTile(1.5, 2, 3);");
+            fail("Fractional block coordinates must be rejected");
+        } catch (RuntimeException expected) {
+            // Block coordinates must be finite 32-bit integers.
+        } finally {
+            session.close();
+        }
+    }
+
+    @Test
     public void failedLoadCanBeRetriedWithoutKeepingBrokenScope() {
         ModPeScriptSession session = new ModPeScriptSession("retry-test.js", new RecordingHost());
         try {
