@@ -174,12 +174,14 @@ public final class ApkPatchInspector {
                 }
             }
             ElfSectionInspector.Summary summary = ElfFileSectionInspector.inspect(temp);
+            java.util.List<String> symbolNames = ElfSymbolNameInspector.inspect(temp);
             return "sections=" + summary.sectionCount
                     + ", symtabs=" + summary.symbolTableCount
                     + ", dynsyms=" + summary.dynamicSymbolTableCount
                     + ", symbols=" + summary.symbolCount
                     + ", named=" + summary.namedSymbolCount
-                    + ", defined-global/weak=" + summary.definedGlobalSymbolCount;
+                    + ", defined-global/weak=" + summary.definedGlobalSymbolCount
+                    + ", sample-names=" + symbolNames;
         } finally {
             //noinspection ResultOfMethodCallIgnored
             temp.delete();
