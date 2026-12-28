@@ -14,6 +14,7 @@ public final class ModPeRuntimeController {
     private final ScriptRepository repository;
     private final ModPeScriptManager manager;
     private boolean started;
+    private boolean closed;
 
     public ModPeRuntimeController(ScriptRepository repository, ModPeApi.Host host) {
         if (repository == null) throw new IllegalArgumentException("Repository is required");
@@ -26,6 +27,7 @@ public final class ModPeRuntimeController {
      * loaded scripts. Individual import/load errors are returned, not fatal.
      */
     public synchronized StartReport startEnabledScripts() {
+        if (closed) throw new IllegalStateException("Runtime is closed");
         if (started) throw new IllegalStateException("Runtime already started");
         started = true;
         int loaded = 0;
@@ -57,6 +59,7 @@ public final class ModPeRuntimeController {
         manager.dispatch("leaveGame");
         manager.close();
         started = false;
+        closed = true;
     }
 
     public synchronized int loadedScriptCount() {
