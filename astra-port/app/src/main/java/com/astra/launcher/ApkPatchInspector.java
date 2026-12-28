@@ -1,0 +1,123 @@
+package com.astra.launcher;
+
+import android.content.Context;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.Build;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.security.MessageDigest;
+import java.util.Enumeration;
+import java.util.Locale;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
+
+/** Read-only APK preflight. It never changes or installs the selected APK. */
+public final class ApkPatchInspector {
+    private static final long MAX_APK_BYTES = 512L * 1024L * 1024L;
+    private static final int MAX_ENTRIES = 20000;
+
+    private ApkPatchInspector() { }
+
+    public static String inspect(Context context, Uri uri) {
+        File temp = new File(context.getCacheDir(), "astra-apk-inspect-" + System.nanoTime() + ".apk");
+        try {
+            String digest = copyAndHash(context, uri, temp);
+            return inspectArchive(context, temp, digest);
+        } catch (Exception exception) {
+            return "APK inspection failed: " + exception.getClass().getSimpleName()
+                    + " — " + safe(exception.getMessage());
+        } finally {
+            // The temporary copy is removed even if parsing fails.
+            //noinspection ResultOfMethodCallIgnored
+            temp.delete();
+        }
+    }
+
+    private static String copyAndHash(Context context, Uri uri, File destination) throws Exception {
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        long total = 0;
+        try (InputStream input = context.getContentResolver().openInputStream(uri);
+             FileOutputStream output = new FileOutputStream(destination)) {
+            if (input == null) throw new IllegalStateException("Cannot open selected document");
+            byte[] buffer = new byte[64 * 1024];
+            int count;
+            while ((count = input.read(buffer)) != -1) {
+                total += count;
+                if (total > MAX_APK_BYTES) throw new IllegalArgumentException("APK exceeds 512 MiB inspection limit");
+                digest.update(buffer, 0, count);
+                output.write(buffer, 0, count);
+            }
+        }
+        if (total == 0) throw new IllegalArgumentException("Selected file is empty");
+        return hex(digest.digest());
+    }
+
+    private static String inspectArchive(Context context, File apk, String sha256) throws Exception {
+        StringBuilder nativeLibraries = new StringBuilder();
+        boolean hasArmv7 = false;
+        boolean hasArm64 = false;
+        boolean hasMinecraft = false;
+        boolean hasFmod = false;
+        int entryCount = 0;
+
+        try (ZipFile zip = new ZipFile(apk)) {
+            Enumeration<? extends ZipEntry> entries = zip.entries();
+            while (entries.hasMoreElements()) {
+                ZipEntry entry = entries.nextElement();
+                if (++entryCount > MAX_ENTRIES) {
+                    throw new IllegalArgumentException("APK contains too many ZIP entries");
+                }
+                String name = entry.getName();
+                if (!entry.isDirectory() && name.startsWith("lib/") && name.endsWith(".so")) {
+                    if (nativeLibraries.length() > 0) nativeLibraries.append("\\n");
+                    nativeLibraries.append(name).append(" (").append(entry.getSize()).append(" bytes)");
+                    if (name.startsWith("lib/armeabi-v7a/")) hasArmv7 = true;
+                    if (name.startsWith("lib/arm64-v8a/")) hasArm64 = true;
+                    if (name.endsWith("/libminecraftpe.so")) hasMinecraft = true;
+                    if (name.endsWith("/libfmod.so") || name.endsWith("/libfmodL.so")) hasFmod = true;
+                }
+            }
+        }
+
+        PackageInfo packageInfo = Build.VERSION.SDK_INT >= 33
+                ? context.getPackageManager().getPackageArchiveInfo(apk.getAbsolutePath(),
+                    PackageManager.PackageInfoFlags.of(0))
+                : context.getPackageManager().getPackageArchiveInfo(apk.getAbsolutePath(), 0);
+
+        String packageName = packageInfo == null || packageInfo.packageName == null
+                ? "unavailable" : packageInfo.packageName;
+        String versionName = packageInfo == null || packageInfo.versionName == null
+                ? "unavailable" : packageInfo.versionName;
+        String versionCode = packageInfo == null ? "unavailable"
+                : Build.VERSION.SDK_INT >= 28 ? String.valueOf(packageInfo.getLongVersionCode())
+                : String.valueOf(packageInfo.versionCode);
+
+        return "Offline APK inspection complete"
+                + "\\nPackage: " + packageName
+                + "\\nVersion: " + versionName
+                + "\\nVersion code: " + versionCode
+                + "\\nAPK SHA-256: " + sha256
+                + "\\nZIP entries: " + entryCount
+                + "\\nARMv7 libraries: " + hasArmv7
+                + "\\nARM64 libraries: " + hasArm64
+                + "\\nlibminecraftpe.so: " + hasMinecraft
+                + "\\nFMOD library: " + hasFmod
+                + "\\nNative libraries:\\n" + (nativeLibraries.length() == 0 ? "none found" : nativeLibraries)
+                + "\\nDevice ABIs: " + java.util.Arrays.toString(Build.SUPPORTED_ABIS)
+                + "\\nPatch status: not patched; this is metadata and library inventory only.";
+    }
+
+    private static String hex(byte[] bytes) {
+        StringBuilder result = new StringBuilder(bytes.length * 2);
+        for (byte value : bytes) result.append(String.format(Locale.ROOT, "%02x", value & 0xff));
+        return result.toString();
+    }
+
+    private static String safe(String value) {
+        return value == null || value.isEmpty() ? "unknown error" : value;
+    }
+}
