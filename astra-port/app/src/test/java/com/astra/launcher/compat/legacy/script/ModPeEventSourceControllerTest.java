@@ -98,6 +98,44 @@ public final class ModPeEventSourceControllerTest {
         controller.stop();
     }
 
+    @Test
+    public void nullEventIsRejectedAndRecordedAsSourceError() {
+        FakeEventSource source = new FakeEventSource();
+        ModPeEventSourceController controller = new ModPeEventSourceController(
+                source, bridge(new RecordingHost()));
+        controller.start();
+
+        source.emit(null);
+
+        assertEquals(1, controller.getSourceErrors().size());
+        assertEquals("Event source delivered a null event",
+                controller.getSourceErrors().get(0));
+        assertEquals(0, controller.drain(8).processed);
+        controller.stop();
+    }
+
+    @Test
+    public void sourceThatDoesNotEnterRunningStateIsCleanedUp() {
+        FakeEventSource source = new FakeEventSource();
+        source.startWithoutRunning = true;
+        ModPeEventSourceController controller = new ModPeEventSourceController(
+                source, bridge(new RecordingHost()));
+
+        ModPeEventSourceController.StartReport report = controller.start();
+
+        assertTrue(report.hasErrors());
+        assertTrue(report.errors.get(0).contains(
+                "Event source did not enter running state"));
+        assertFalse(source.isRunning());
+        assertFalse(controller.isStarted());
+        try {
+            controller.start();
+            fail("Controller must not restart after failed startup");
+        } catch (IllegalStateException expected) {
+            assertTrue(expected.getMessage().contains("stopped"));
+        }
+    }
+
     private static ModPeRuntimeEventBridge bridge(RecordingHost host) {
         return new ModPeRuntimeEventBridge(new ModPeRuntimeController(
                 new ScriptSource(), host));
@@ -108,6 +146,7 @@ public final class ModPeEventSourceControllerTest {
         private boolean running;
         boolean failStart;
         boolean failAfterRegister;
+        boolean startWithoutRunning;
         ModPeEvent eventOnStart;
 
         @Override public void start(Listener listener) throws Exception {
@@ -115,7 +154,7 @@ public final class ModPeEventSourceControllerTest {
                 throw new IOException("simulated start failure");
             }
             this.listener = listener;
-            running = true;
+            running = !startWithoutRunning;
             if (eventOnStart != null) listener.onEvent(eventOnStart);
             if (failStart) throw new IOException("simulated partial registration failure");
         }
