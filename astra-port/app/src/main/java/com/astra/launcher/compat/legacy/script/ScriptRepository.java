@@ -23,7 +23,7 @@ import java.util.Locale;
  * Storage-only migration of BlockLauncher's script library.
  * It deliberately does not execute JavaScript or expose Minecraft internals.
  */
-public final class ScriptRepository {
+public final class ScriptRepository implements ModPeScriptSource {
     public static final int MAX_SCRIPT_BYTES = 1024 * 1024;
     private static final String PREFS = "astra_legacy_scripts";
     private final File directory;
