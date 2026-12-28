@@ -14,7 +14,7 @@ public class ElfIdentityInspectorTest {
         bytes[16] = 3; bytes[17] = 0; // ET_DYN
         bytes[18] = (byte) (little ? machine : (machine >>> 8));
         bytes[19] = (byte) (little ? (machine >>> 8) : machine);
-        bytes[20] = 1;
+        if (little) bytes[20] = 1; else bytes[23] = 1;
         return bytes;
     }
 
