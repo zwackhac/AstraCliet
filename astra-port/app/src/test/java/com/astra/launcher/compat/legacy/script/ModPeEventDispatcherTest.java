@@ -60,6 +60,18 @@ public final class ModPeEventDispatcherTest {
     }
 
     @Test
+    public void rejectsOversizedStringArguments() {
+        char[] chars = new char[16 * 1024 + 1];
+        java.util.Arrays.fill(chars, 'x');
+        try {
+            new ModPeEvent("chatHook", new String(chars));
+            fail("Oversized string arguments must be rejected");
+        } catch (IllegalArgumentException expected) {
+            assertTrue(expected.getMessage().contains("Event arguments"));
+        }
+    }
+
+    @Test
     public void dispatchesValidatedEventToLoadedScripts() {
         ModPeScriptSource source = new ModPeScriptSource() {
             @Override public List<ScriptDescriptor> listScripts() {
