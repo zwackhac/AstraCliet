@@ -129,7 +129,7 @@ public final class ApkPatchInspector {
             int count;
             while ((count = input.read(buffer)) != -1) {
                 total += count;
-                if (total > MAX_APK_BYTES) throw new IllegalArgumentException("APK exceeds 512 MiB inspection limit");
+                if (total > MAX_APK_BYTES) throw new IllegalArgumentException("Selected file exceeds 512 MiB inspection limit");
                 digest.update(buffer, 0, count);
                 output.write(buffer, 0, count);
             }
