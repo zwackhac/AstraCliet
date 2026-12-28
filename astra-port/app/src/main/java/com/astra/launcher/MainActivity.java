@@ -15,26 +15,34 @@ public final class MainActivity extends Activity {
     private static final String MINECRAFT_PACKAGE = "com.mojang.minecraftpe";
     private TextView status;
     private Button launchButton;
+    private ScrollView scroll;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        ScrollView scroll = new ScrollView(this);
+        scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setGravity(Gravity.TOP);
         int padding = dp(20);
-        root.setPadding(padding, dp(24), padding, dp(24));
+        root.setPadding(padding, dp(16), padding, dp(24));
         scroll.addView(root);
+
+        Button homeButton = addButton(root, "← HOME / RESET STATUS", view -> {
+            refreshInstallState();
+            scroll.smoothScrollTo(0, 0);
+        });
 
         TextView title = new TextView(this);
         title.setText("ASTRA");
         title.setTextSize(30);
         title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         title.setGravity(Gravity.CENTER_HORIZONTAL);
-        root.addView(title, matchWrap());
+        LinearLayout.LayoutParams titleParams = matchWrap();
+        titleParams.topMargin = dp(8);
+        root.addView(title, titleParams);
 
         TextView subtitle = new TextView(this);
         subtitle.setText("Minecraft Bedrock launcher · ARMv7");
@@ -49,13 +57,14 @@ public final class MainActivity extends Activity {
         section.setTextSize(12);
         section.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         LinearLayout.LayoutParams sectionParams = matchWrap();
-        sectionParams.topMargin = dp(22);
+        sectionParams.topMargin = dp(16);
         root.addView(section, sectionParams);
 
         status = new TextView(this);
         status.setTextSize(14);
         status.setGravity(Gravity.START);
         status.setTextIsSelectable(true);
+        status.setMaxLines(8);
         status.setPadding(dp(14), dp(14), dp(14), dp(14));
         GradientDrawable panel = new GradientDrawable();
         panel.setColor(0xFFF0F2F5);
