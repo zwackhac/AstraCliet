@@ -108,6 +108,41 @@ public final class ModPeScriptSessionTest {
     }
 
     @Test
+    public void rejectsExtraArgumentsForFixedArityFunctions() {
+        String[] invalidCalls = {
+                "clientMessage('ok', 'extra');",
+                "getPlayerX(1);",
+                "getPlayerY(1);",
+                "getPlayerZ(1);",
+                "getTile(1, 2, 3, 4);"
+        };
+        for (String source : invalidCalls) {
+            ModPeScriptSession session = new ModPeScriptSession("extra-args.js", new RecordingHost());
+            try {
+                session.load(source);
+                fail("Unexpected extra arguments must be rejected: " + source);
+            } catch (RuntimeException expected) {
+                assertTrue(expected.getMessage().contains("expects exactly"));
+            } finally {
+                session.close();
+            }
+        }
+    }
+
+    @Test
+    public void rejectsOversizedClientMessage() {
+        ModPeScriptSession session = new ModPeScriptSession("message-limit.js", new RecordingHost());
+        try {
+            session.load("clientMessage('x'.repeat(16385));");
+            fail("clientMessage must enforce its 16 KiB limit");
+        } catch (RuntimeException expected) {
+            assertTrue(expected.getMessage().contains("clientMessage exceeds 16 KiB"));
+        } finally {
+            session.close();
+        }
+    }
+
+    @Test
     public void rejectsInvalidSetTileArgumentCount() {
         ModPeScriptSession session = new ModPeScriptSession("set-tile-arity.js", new RecordingHost());
         try {
