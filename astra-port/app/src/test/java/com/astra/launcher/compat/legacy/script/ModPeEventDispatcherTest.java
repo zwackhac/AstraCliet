@@ -73,7 +73,9 @@ public final class ModPeEventDispatcherTest {
 
     @Test
     public void rejectsExcessiveCombinedStringPayload() {
-        String part = new String(new char[12 * 1024]).replace('\\0', 'x');
+        char[] chars = new char[12 * 1024];
+        java.util.Arrays.fill(chars, 'x');
+        String part = new String(chars);
         try {
             new ModPeEvent("chatHook", part, part, part);
             fail("Combined event string payload above 32 KiB must be rejected");
