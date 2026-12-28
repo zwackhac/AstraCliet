@@ -84,6 +84,7 @@ public final class ModPeScriptSessionTest {
             session.dispatch("newLevel");
             fail("Callback exception should be reported to the caller");
         } catch (RuntimeException expected) {
+            assertTrue(expected.getMessage().contains("Callback 'newLevel' failed"));
             assertTrue(expected.getMessage().contains("startup failed"));
         }
 
