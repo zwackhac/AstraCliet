@@ -201,13 +201,18 @@ public final class ScriptManagerActivity extends Activity {
                 @Override public boolean setTile(int x, int y, int z, int blockId, int data) { return false; }
             });
             session.load(source);
-            activeSessions.put(id, session);
+            // Do not publish a session as running until its startup callback succeeds.
             session.dispatch("newLevel");
+            activeSessions.put(id, session);
             appendLog("Started " + id + " · game APIs remain disconnected.");
             refreshScripts();
         } catch (Throwable error) {
+            // A failed load/start must not leave an unreachable Rhino scope behind.
+            ModPeScriptSession failedSession = activeSessions.remove(id);
+            if (failedSession != null) failedSession.close();
             appendLog("ERROR " + id + ": " + error.getClass().getSimpleName()
                     + " — " + error.getMessage());
+            refreshScripts();
         }
     }
 
