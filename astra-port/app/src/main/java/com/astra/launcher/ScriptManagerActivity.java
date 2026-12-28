@@ -150,7 +150,9 @@ public final class ScriptManagerActivity extends Activity {
         toggle.setText(script.enabled ? "Disable" : "Enable");
         toggle.setOnClickListener(v -> {
             try {
-                repository.setEnabled(script.id, !script.enabled);
+                boolean enabling = !script.enabled;
+                if (!enabling) stopScript(script.id);
+                repository.setEnabled(script.id, enabling);
                 refreshScripts();
             } catch (IOException error) {
                 appendLog("Toggle error: " + error.getMessage());
@@ -168,6 +170,7 @@ public final class ScriptManagerActivity extends Activity {
         delete.setText("Delete");
         delete.setOnClickListener(v -> {
             try {
+                stopScript(script.id);
                 repository.deleteScript(script.id);
                 appendLog("Deleted: " + script.id);
                 refreshScripts();
@@ -182,12 +185,8 @@ public final class ScriptManagerActivity extends Activity {
     }
 
     private void runScript(String id) {
-        ModPeScriptSession existing = activeSessions.remove(id);
-        if (existing != null) {
-            try { existing.dispatch("leaveGame"); }
-            catch (Throwable error) { appendLog("leaveGame error: " + error.getMessage()); }
-            existing.close();
-            appendLog("Stopped " + id);
+        if (activeSessions.containsKey(id)) {
+            stopScript(id);
             refreshScripts();
             return;
         }
@@ -212,14 +211,24 @@ public final class ScriptManagerActivity extends Activity {
         }
     }
 
+    private void stopScript(String id) {
+        ModPeScriptSession session = activeSessions.remove(id);
+        if (session == null) return;
+        try {
+            session.dispatch("leaveGame");
+        } catch (Throwable error) {
+            appendLog("leaveGame error: " + error.getMessage());
+        } finally {
+            session.close();
+        }
+        appendLog("Stopped " + id);
+    }
+
     @Override
     protected void onPause() {
-        for (Map.Entry<String, ModPeScriptSession> entry : activeSessions.entrySet()) {
-            try { entry.getValue().dispatch("leaveGame"); }
-            catch (Throwable error) { appendLog("leaveGame error: " + error.getMessage()); }
-            entry.getValue().close();
+        for (String id : new java.util.ArrayList<>(activeSessions.keySet())) {
+            stopScript(id);
         }
-        activeSessions.clear();
         super.onPause();
     }
 
