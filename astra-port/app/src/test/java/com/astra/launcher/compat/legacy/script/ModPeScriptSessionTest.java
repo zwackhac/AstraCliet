@@ -167,6 +167,22 @@ public final class ModPeScriptSessionTest {
         }
     }
 
+
+    @Test
+    public void scriptCannotReplaceOrDeleteHostApiFunctions() {
+        RecordingHost host = new RecordingHost();
+        ModPeScriptSession session = new ModPeScriptSession("api-immutability.js", host);
+        session.load(
+                "clientMessage = function(message) { throw new Error('replaced'); };" +
+                "delete clientMessage;" +
+                "clientMessage('api remains installed');"
+        );
+
+        assertTrue(session.dispatch("newLevel"));
+        assertEquals("api remains installed", host.lastMessage);
+        session.close();
+    }
+
     private static final class RecordingHost implements ModPeApi.Host {
         String lastMessage;
         double x = 12.5;
