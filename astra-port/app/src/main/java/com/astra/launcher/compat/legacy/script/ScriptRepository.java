@@ -27,7 +27,7 @@ public final class ScriptRepository implements ModPeScriptSource {
     public static final int MAX_SCRIPT_BYTES = 1024 * 1024;
     private static final String PREFS = "astra_legacy_scripts";
     private final File directory;
-    private final SharedPreferences preferences;
+    private final ScriptEnabledStore enabledStore;
 
     public ScriptRepository(Context context) throws IOException {
         Context app = context.getApplicationContext();
@@ -35,16 +35,31 @@ public final class ScriptRepository implements ModPeScriptSource {
         if (!directory.exists() && !directory.mkdirs()) {
             throw new IOException("Cannot create script directory");
         }
-        preferences = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        SharedPreferences preferences = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        enabledStore = new ScriptEnabledStore() {
+            @Override public boolean isEnabled(String id) {
+                return preferences.getBoolean(id, false);
+            }
+            @Override public void setEnabled(String id, boolean enabled) {
+                preferences.edit().putBoolean(id, enabled).apply();
+            }
+            @Override public void remove(String id) {
+                preferences.edit().remove(id).apply();
+            }
+        };
     }
 
     ScriptRepository(File directory) throws IOException {
+        this(directory, null);
+    }
+
+    ScriptRepository(File directory, ScriptEnabledStore enabledStore) throws IOException {
         if (directory == null) throw new IOException("Missing script directory");
         this.directory = directory;
         if (!this.directory.exists() && !this.directory.mkdirs()) {
             throw new IOException("Cannot create script directory");
         }
-        this.preferences = null;
+        this.enabledStore = enabledStore;
     }
 
     public synchronized ScriptDescriptor importScript(String fileName, InputStream input)
@@ -112,25 +127,25 @@ public final class ScriptRepository implements ModPeScriptSource {
     public synchronized void setEnabled(String fileName, boolean enabled) throws IOException {
         File file = scriptFile(fileName);
         if (!file.isFile()) throw new IOException("Script not found");
-        if (preferences == null) throw new IOException("Enabled state storage is unavailable");
-        preferences.edit().putBoolean(file.getName(), enabled).apply();
+        if (enabledStore == null) throw new IOException("Enabled state storage is unavailable");
+        enabledStore.setEnabled(file.getName(), enabled);
     }
 
     public synchronized boolean isEnabled(String fileName) throws IOException {
         File file = scriptFile(fileName);
-        return file.isFile() && preferences != null
-                && preferences.getBoolean(file.getName(), false);
+        return file.isFile() && enabledStore != null
+                && enabledStore.isEnabled(file.getName());
     }
 
     public synchronized void deleteScript(String fileName) throws IOException {
         File file = scriptFile(fileName);
         if (file.exists() && !file.delete()) throw new IOException("Cannot delete script");
-        if (preferences != null) preferences.edit().remove(file.getName()).apply();
+        if (enabledStore != null) enabledStore.remove(file.getName());
     }
 
     private ScriptDescriptor describe(String id, File file) {
         return new ScriptDescriptor(id, file,
-                preferences != null && preferences.getBoolean(id, false));
+                enabledStore != null && enabledStore.isEnabled(id));
     }
 
     private File scriptFile(String fileName) throws IOException {
