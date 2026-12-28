@@ -54,12 +54,22 @@ public final class ModPeRuntimeController {
         return manager.dispatch(callback, args);
     }
 
-    public synchronized void stop() {
-        if (!started) return;
-        manager.dispatch("leaveGame");
+    /**
+     * Dispatches leaveGame and closes every script scope. The callback report
+     * is returned so the UI can surface per-script shutdown failures.
+     */
+    public synchronized ModPeScriptManager.DispatchReport stop() {
+        if (!started) {
+            manager.close();
+            closed = true;
+            return new ModPeScriptManager.DispatchReport(
+                    0, 0, Collections.<String>emptyList());
+        }
+        ModPeScriptManager.DispatchReport report = manager.dispatch("leaveGame");
         manager.close();
         started = false;
         closed = true;
+        return report;
     }
 
     public synchronized int loadedScriptCount() {
