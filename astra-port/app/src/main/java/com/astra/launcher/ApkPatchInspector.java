@@ -95,21 +95,21 @@ public final class ApkPatchInspector {
             ElfSectionInspector.Summary summary = ElfFileSectionInspector.inspect(temp);
             java.util.List<String> names = ElfSymbolNameInspector.inspect(temp);
             return "Standalone native library inspection complete"
-                    + "\\nFile size: " + temp.length()
-                    + "\\nSHA-256: " + digest
-                    + "\\nELF class: " + (identity.elfClass == 1 ? "ELF32" : "ELF64")
-                    + "\\nABI: " + identity.abi
-                    + "\\nELF type: " + identity.type
-                    + "\\nMachine: " + identity.machine
-                    + "\\nSections: " + summary.sectionCount
-                    + "\\nSymbol tables: " + summary.symbolTableCount
-                    + "\\nDynamic symbol tables: " + summary.dynamicSymbolTableCount
-                    + "\\nSymbols: " + summary.symbolCount
-                    + "\\nNamed symbols: " + summary.namedSymbolCount
-                    + "\\nDefined global/weak symbols: " + summary.definedGlobalSymbolCount
-                    + "\\nSample symbol names: " + names
-                    + "\\nBuild identity: not independently verified by a standalone .so"
-                    + "\\nPatch status: not patched; read-only inspection only.";
+                    + "\nFile size: " + temp.length()
+                    + "\nSHA-256: " + digest
+                    + "\nELF class: " + (identity.elfClass == 1 ? "ELF32" : "ELF64")
+                    + "\nABI: " + identity.abi
+                    + "\nELF type: " + identity.type
+                    + "\nMachine: " + identity.machine
+                    + "\nSections: " + summary.sectionCount
+                    + "\nSymbol tables: " + summary.symbolTableCount
+                    + "\nDynamic symbol tables: " + summary.dynamicSymbolTableCount
+                    + "\nSymbols: " + summary.symbolCount
+                    + "\nNamed symbols: " + summary.namedSymbolCount
+                    + "\nDefined global/weak symbols: " + summary.definedGlobalSymbolCount
+                    + "\nSample symbol names: " + names
+                    + "\nBuild identity: not independently verified by a standalone .so"
+                    + "\nPatch status: not patched; read-only inspection only.";
         } catch (Exception exception) {
             return "Native library inspection failed: " + exception.getClass().getSimpleName()
                     + " — " + safe(exception.getMessage());
