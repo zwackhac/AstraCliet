@@ -80,7 +80,7 @@ public final class PackRepository {
                 }
                 out.getFD().sync();
             }
-            PackInfo info = inspectFile(temp, safeName);
+            inspectFile(temp, safeName);
             try {
                 Files.move(temp.toPath(), target.toPath(),
                         StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
@@ -211,7 +211,7 @@ public final class PackRepository {
     }
 
     private static String normalizeName(String name) throws IOException {
-        if (name == null || !name.matches("[A-Za-z0-9_. -]+\\.(mcpack|mcaddon)")) {
+        if (name == null || !name.matches("(?i)[A-Za-z0-9_. -]+\\.(mcpack|mcaddon)")) {
             throw new IOException("Only simple .mcpack or .mcaddon filenames are allowed");
         }
         return name;
