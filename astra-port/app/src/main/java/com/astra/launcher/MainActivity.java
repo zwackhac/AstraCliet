@@ -2,10 +2,13 @@ package com.astra.launcher;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.widget.Button;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 public final class MainActivity extends Activity {
@@ -16,60 +19,71 @@ public final class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setGravity(Gravity.CENTER);
-        int padding = dp(24);
-        root.setPadding(padding, padding, padding, padding);
+        root.setGravity(Gravity.TOP);
+        int padding = dp(20);
+        root.setPadding(padding, dp(24), padding, dp(24));
+        scroll.addView(root);
 
         TextView title = new TextView(this);
-        title.setText("ASTRA Launcher");
-        title.setTextSize(28);
-        title.setGravity(Gravity.CENTER);
-        root.addView(title, new LinearLayout.LayoutParams(-1, -2));
+        title.setText("ASTRA");
+        title.setTextSize(30);
+        title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        title.setGravity(Gravity.CENTER_HORIZONTAL);
+        root.addView(title, matchWrap());
+
+        TextView subtitle = new TextView(this);
+        subtitle.setText("Minecraft Bedrock launcher · ARMv7");
+        subtitle.setTextSize(14);
+        subtitle.setGravity(Gravity.CENTER_HORIZONTAL);
+        LinearLayout.LayoutParams subtitleParams = matchWrap();
+        subtitleParams.topMargin = dp(4);
+        root.addView(subtitle, subtitleParams);
+
+        TextView section = new TextView(this);
+        section.setText("GAME STATUS");
+        section.setTextSize(12);
+        section.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        LinearLayout.LayoutParams sectionParams = matchWrap();
+        sectionParams.topMargin = dp(22);
+        root.addView(section, sectionParams);
 
         status = new TextView(this);
-        status.setTextSize(15);
-        status.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams statusParams = new LinearLayout.LayoutParams(-1, -2);
-        statusParams.topMargin = dp(16);
+        status.setTextSize(14);
+        status.setGravity(Gravity.START);
+        status.setTextIsSelectable(true);
+        status.setPadding(dp(14), dp(14), dp(14), dp(14));
+        GradientDrawable panel = new GradientDrawable();
+        panel.setColor(0xFFF0F2F5);
+        panel.setCornerRadius(dp(12));
+        status.setBackground(panel);
+        LinearLayout.LayoutParams statusParams = matchWrap();
+        statusParams.topMargin = dp(8);
         root.addView(status, statusParams);
 
-        launchButton = new Button(this);
-        launchButton.setText("Launch Minecraft");
-        launchButton.setOnClickListener(view -> launchMinecraft());
-        LinearLayout.LayoutParams buttonParams = new LinearLayout.LayoutParams(-1, -2);
-        buttonParams.topMargin = dp(16);
-        root.addView(launchButton, buttonParams);
-
-        Button scriptsButton = new Button(this);
-        scriptsButton.setText("ModPE Script Manager");
-        scriptsButton.setOnClickListener(view ->
+        launchButton = addButton(root, "PLAY MINECRAFT", view -> launchMinecraft());
+        addButton(root, "MODPE SCRIPT MANAGER", view ->
                 startActivity(new Intent(this, ScriptManagerActivity.class)));
-        root.addView(scriptsButton, buttonParams);
-
-        Button inspectInstalledButton = new Button(this);
-        inspectInstalledButton.setText("Analyze Installed MCBE Binary");
-        inspectInstalledButton.setOnClickListener(view -> inspectInstalledMinecraft());
-        root.addView(inspectInstalledButton, buttonParams);
-
-        Button inspectSoButton = new Button(this);
-        inspectSoButton.setText("Inspect libminecraftpe.so");
-        inspectSoButton.setOnClickListener(view -> chooseNativeLibraryForInspection());
-        root.addView(inspectSoButton, buttonParams);
-
-        Button inspectApkButton = new Button(this);
-        inspectApkButton.setText("Inspect MCPE APK (offline)");
-        inspectApkButton.setOnClickListener(view -> chooseApkForInspection());
-        root.addView(inspectApkButton, buttonParams);
-
-        Button packsButton = new Button(this);
-        packsButton.setText("Resource / Behavior Packs");
-        packsButton.setOnClickListener(view ->
+        addButton(root, "RESOURCE / BEHAVIOR PACKS", view ->
                 startActivity(new Intent(this, PackManagerActivity.class)));
-        root.addView(packsButton, buttonParams);
 
-        setContentView(root);
+        TextView tools = new TextView(this);
+        tools.setText("DIAGNOSTICS & TOOLS");
+        tools.setTextSize(12);
+        tools.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        LinearLayout.LayoutParams toolsParams = matchWrap();
+        toolsParams.topMargin = dp(18);
+        root.addView(tools, toolsParams);
+
+        addButton(root, "Analyze installed MCBE", view -> inspectInstalledMinecraft());
+        addButton(root, "Inspect libminecraftpe.so", view -> chooseNativeLibraryForInspection());
+        addButton(root, "Inspect MCPE APK (offline)", view -> chooseApkForInspection());
+
+        setContentView(scroll);
         NativeEngineBridge.initialize();
         refreshInstallState();
     }
@@ -80,22 +94,44 @@ public final class MainActivity extends Activity {
         refreshInstallState();
     }
 
+    private LinearLayout.LayoutParams matchWrap() {
+        return new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+    }
+
+    private Button addButton(LinearLayout parent, String label,
+                             android.view.View.OnClickListener listener) {
+        Button button = new Button(this);
+        button.setText(label);
+        button.setOnClickListener(listener);
+        LinearLayout.LayoutParams params = matchWrap();
+        params.topMargin = dp(8);
+        parent.addView(button, params);
+        return button;
+    }
+
+    private void showStatus(String value) {
+        status.setText(value);
+    }
+
     private void refreshInstallState() {
-        boolean installed = getPackageManager().getLaunchIntentForPackage(MINECRAFT_PACKAGE) != null;
+        boolean installed = getPackageManager()
+                .getLaunchIntentForPackage(MINECRAFT_PACKAGE) != null;
         String gameStatus = installed ? "Minecraft Bedrock detected."
                 : "Minecraft Bedrock is not installed or has no launch activity.";
-        status.setText(gameStatus + "\n\n" + GameTargetInspector.inspect(this)
+        showStatus(gameStatus + "\n\n" + GameTargetInspector.inspect(this)
                 + "\n\n" + NativePortBridge.getBuildInfo()
                 + "\n\n" + NativeEngineBridge.getStatus());
         launchButton.setEnabled(installed);
     }
 
     private void inspectInstalledMinecraft() {
-        status.setText("Reading installed Minecraft package and inspecting native library…");
+        showStatus("Reading installed Minecraft package and inspecting native library…");
         new Thread(() -> {
             String report = ApkPatchInspector.inspectInstalled(this, MINECRAFT_PACKAGE);
             runOnUiThread(() -> {
-                if (!isFinishing() && !isDestroyed()) status.setText(report);
+                if (!isFinishing() && !isDestroyed()) showStatus(report);
             });
         }, "astra-installed-mcbe-inspector").start();
     }
@@ -120,14 +156,16 @@ public final class MainActivity extends Activity {
         if ((requestCode == 7101 || requestCode == 7102)
                 && resultCode == RESULT_OK && data != null && data.getData() != null) {
             boolean nativeLibrary = requestCode == 7102;
-            status.setText(nativeLibrary ? "Inspecting native library offline…" : "Inspecting APK offline…");
+            showStatus(nativeLibrary
+                    ? "Inspecting native library offline…"
+                    : "Inspecting APK offline…");
             android.net.Uri selectedUri = data.getData();
             new Thread(() -> {
                 String report = nativeLibrary
                         ? ApkPatchInspector.inspectNativeLibrary(this, selectedUri)
                         : ApkPatchInspector.inspect(this, selectedUri);
                 runOnUiThread(() -> {
-                    if (!isFinishing() && !isDestroyed()) status.setText(report);
+                    if (!isFinishing() && !isDestroyed()) showStatus(report);
                 });
             }, "astra-apk-inspector").start();
         }
