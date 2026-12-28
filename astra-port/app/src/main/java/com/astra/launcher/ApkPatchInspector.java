@@ -71,6 +71,54 @@ public final class ApkPatchInspector {
         }
     }
 
+    /** Read-only inspection of a selected standalone .so file. */
+    public static String inspectNativeLibrary(Context context, Uri uri) {
+        File temp = new File(context.getCacheDir(),
+                "astra-so-inspect-" + System.nanoTime() + ".so");
+        try {
+            String digest = copyAndHash(context, uri, temp);
+            if (temp.length() < ELF_HEADER_BYTES) {
+                throw new IllegalArgumentException("Selected native library is too small to be an ELF file");
+            }
+            byte[] header;
+            try (InputStream input = new java.io.FileInputStream(temp)) {
+                header = new byte[ELF_HEADER_BYTES];
+                int offset = 0;
+                while (offset < header.length) {
+                    int count = input.read(header, offset, header.length - offset);
+                    if (count < 0) break;
+                    offset += count;
+                }
+                if (offset < 52) throw new IllegalArgumentException("Truncated ELF header");
+            }
+            ElfIdentityInspector.Identity identity = ElfIdentityInspector.inspect(header);
+            ElfSectionInspector.Summary summary = ElfFileSectionInspector.inspect(temp);
+            java.util.List<String> names = ElfSymbolNameInspector.inspect(temp);
+            return "Standalone native library inspection complete"
+                    + "\\nFile size: " + temp.length()
+                    + "\\nSHA-256: " + digest
+                    + "\\nELF class: " + (identity.elfClass == 1 ? "ELF32" : "ELF64")
+                    + "\\nABI: " + identity.abi
+                    + "\\nELF type: " + identity.type
+                    + "\\nMachine: " + identity.machine
+                    + "\\nSections: " + summary.sectionCount
+                    + "\\nSymbol tables: " + summary.symbolTableCount
+                    + "\\nDynamic symbol tables: " + summary.dynamicSymbolTableCount
+                    + "\\nSymbols: " + summary.symbolCount
+                    + "\\nNamed symbols: " + summary.namedSymbolCount
+                    + "\\nDefined global/weak symbols: " + summary.definedGlobalSymbolCount
+                    + "\\nSample symbol names: " + names
+                    + "\\nBuild identity: not independently verified by a standalone .so"
+                    + "\\nPatch status: not patched; read-only inspection only.";
+        } catch (Exception exception) {
+            return "Native library inspection failed: " + exception.getClass().getSimpleName()
+                    + " — " + safe(exception.getMessage());
+        } finally {
+            //noinspection ResultOfMethodCallIgnored
+            temp.delete();
+        }
+    }
+
     private static String copyAndHash(Context context, Uri uri, File destination) throws Exception {
         MessageDigest digest = MessageDigest.getInstance("SHA-256");
         long total = 0;
