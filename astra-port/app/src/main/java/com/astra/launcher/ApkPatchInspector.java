@@ -96,19 +96,24 @@ public final class ApkPatchInspector {
                 : Build.VERSION.SDK_INT >= 28 ? String.valueOf(packageInfo.getLongVersionCode())
                 : String.valueOf(packageInfo.versionCode);
 
-        NativePatchCompatibility.Result compatibility = NativePatchCompatibility.evaluate(\n                packageName, versionCode, hasArmv7, hasMinecraft);\n\n        return "Offline APK inspection complete"
-                + "\\nPackage: " + packageName
-                + "\\nVersion: " + versionName
-                + "\\nVersion code: " + versionCode
-                + "\\nAPK SHA-256: " + sha256
-                + "\\nZIP entries: " + entryCount
-                + "\\nARMv7 libraries: " + hasArmv7
-                + "\\nARM64 libraries: " + hasArm64
-                + "\\nlibminecraftpe.so: " + hasMinecraft
-                + "\\nFMOD library: " + hasFmod
-                + "\\nNative libraries:\\n" + (nativeLibraries.length() == 0 ? "none found" : nativeLibraries)
-                + "\\nDevice ABIs: " + java.util.Arrays.toString(Build.SUPPORTED_ABIS)
-                + "\\nPatch compatibility: " + (compatibility.allowed ? "approved" : "BLOCKED")\n                + "\\nCompatibility reason: " + compatibility.reason\n                + "\\nPatch status: not patched; this is metadata and library inventory only.";
+        NativePatchCompatibility.Result compatibility = NativePatchCompatibility.evaluate(
+                packageName, versionCode, hasArmv7, hasMinecraft);
+
+        return "Offline APK inspection complete"
+                + "\nPackage: " + packageName
+                + "\nVersion: " + versionName
+                + "\nVersion code: " + versionCode
+                + "\nAPK SHA-256: " + sha256
+                + "\nZIP entries: " + entryCount
+                + "\nARMv7 libraries: " + hasArmv7
+                + "\nARM64 libraries: " + hasArm64
+                + "\nlibminecraftpe.so: " + hasMinecraft
+                + "\nFMOD library: " + hasFmod
+                + "\nNative libraries:\n" + (nativeLibraries.length() == 0 ? "none found" : nativeLibraries)
+                + "\nDevice ABIs: " + java.util.Arrays.toString(Build.SUPPORTED_ABIS)
+                + "\nPatch compatibility: " + (compatibility.allowed ? "approved" : "BLOCKED")
+                + "\nCompatibility reason: " + compatibility.reason
+                + "\nPatch status: not patched; this is metadata and library inventory only.";
     }
 
     private static String hex(byte[] bytes) {
