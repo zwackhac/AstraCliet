@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Storage-only migration of BlockLauncher's script library.
@@ -122,7 +123,13 @@ public final class ScriptRepository {
     private static String normalizeId(String input) throws IOException {
         if (input == null) throw new IOException("Missing script filename");
         String name = new File(input).getName();
-        if (!name.equals(input) || name.contains("..") || !name.matches("[A-Za-z0-9_. -]+\\.js")) {
+        if (!name.equals(input) || name.contains("..")
+                || !name.toLowerCase(Locale.ROOT).endsWith(".js")) {
+            throw new IOException("Only simple .js filenames are allowed");
+        }
+        // Store one canonical extension so .JS imports also appear in the script list.
+        name = name.substring(0, name.length() - 3) + ".js";
+        if (!name.matches("[A-Za-z0-9_. -]+\\.js")) {
             throw new IOException("Only simple .js filenames are allowed");
         }
         return name;
