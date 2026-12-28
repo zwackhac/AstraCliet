@@ -31,7 +31,7 @@ public final class ModPeEventDispatcherTest {
             new ModPeEvent("modTick", new Object());
             fail("Arbitrary objects must be rejected");
         } catch (IllegalArgumentException expected) {
-            assertTrue(expected.getMessage().contains("scalar"));
+            assertTrue(expected.getMessage().contains("Event arguments"));
         }
     }
 
