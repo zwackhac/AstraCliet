@@ -1,0 +1,71 @@
+package com.astra.launcher.compat.legacy.script;
+
+import org.junit.Test;
+import java.io.File;
+import java.io.IOException;
+import java.util.Arrays;
+import java.util.List;
+import static org.junit.Assert.*;
+
+public final class ModPeEventDispatcherTest {
+    @Test
+    public void validatesAndCopiesEventArguments() {
+        Object[] supplied = new Object[] {"hello", 7, true};
+        ModPeEvent event = new ModPeEvent("procCmd", supplied);
+        supplied[0] = "changed";
+        Object[] returned = event.getArguments();
+        assertEquals("hello", returned[0]);
+        returned[1] = 99;
+        assertEquals(7, event.getArguments()[1]);
+    }
+
+    @Test
+    public void rejectsUnknownCallbackAndUnsafeArguments() {
+        try {
+            new ModPeEvent("notARealCallback");
+            fail("Unknown callback must be rejected");
+        } catch (IllegalArgumentException expected) {
+            assertTrue(expected.getMessage().contains("Unsupported"));
+        }
+        try {
+            new ModPeEvent("modTick", new Object());
+            fail("Arbitrary objects must be rejected");
+        } catch (IllegalArgumentException expected) {
+            assertTrue(expected.getMessage().contains("scalar"));
+        }
+    }
+
+    @Test
+    public void dispatchesValidatedEventToLoadedScripts() {
+        ModPeScriptSource source = new ModPeScriptSource() {
+            @Override public List<ScriptDescriptor> listScripts() {
+                return Arrays.asList(new ScriptDescriptor("event.js", new File("event.js"), true));
+            }
+            @Override public String readSource(String id) throws IOException {
+                return "function procCmd(command){clientMessage(command);}";
+            }
+        };
+        RecordingHost host = new RecordingHost();
+        ModPeRuntimeController runtime = new ModPeRuntimeController(source, host);
+        runtime.startEnabledScripts();
+        ModPeEventDispatcher dispatcher = new ModPeEventDispatcher(runtime);
+
+        ModPeScriptManager.DispatchReport report = dispatcher.dispatch(
+                new ModPeEvent("procCmd", "status"));
+
+        assertEquals(1, report.invoked);
+        assertEquals(0, report.failed);
+        assertTrue(host.message.equals("status"));
+        runtime.stop();
+    }
+
+    private static final class RecordingHost implements ModPeApi.Host {
+        String message;
+        @Override public void clientMessage(String value) { message = value; }
+        @Override public double getPlayerX() { return Double.NaN; }
+        @Override public double getPlayerY() { return Double.NaN; }
+        @Override public double getPlayerZ() { return Double.NaN; }
+        @Override public int getTile(int x, int y, int z) { return 0; }
+        @Override public boolean setTile(int x, int y, int z, int id, int data) { return false; }
+    }
+}
