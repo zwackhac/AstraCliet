@@ -58,3 +58,6 @@ or memory corruption, so the Gradle build intentionally does not compile or load
 
 Do not label this port as a working BlockLauncher engine until the game adapter and
 in-game integration tests pass on the target Bedrock build.
+## MCPE target preflight
+
+`GameTargetInspector` now reports the installed package version name/code, target SDK, native-library directory path/existence, split-APK count, device ABIs and APK source path. This is read-only metadata obtained through PackageManager. Android's app sandbox still prevents ASTRA from opening another app's private native libraries, so this preflight does not extract symbols or patch the installed package. The next implementation step is a user-selected, legally obtained APK input and offline patch plan; live process hooks remain disabled until the exact 26.71 native ABI is verified.
