@@ -141,6 +141,21 @@ public final class ModPeScriptSessionTest {
     }
 
     @Test
+    public void hidesRhinoJavaInteropGlobals() {
+        RecordingHost host = new RecordingHost();
+        ModPeScriptSession session = new ModPeScriptSession("sandbox-test.js", host);
+        session.load(
+                "function newLevel() {" +
+                "clientMessage(typeof Packages + '|' + typeof java + '|' + typeof Java);" +
+                "}"
+        );
+
+        assertTrue(session.dispatch("newLevel"));
+        assertEquals("undefined|undefined|undefined", host.lastMessage);
+        session.close();
+    }
+
+    @Test
     public void closedSessionCannotBeLoadedAgain() {
         ModPeScriptSession session = new ModPeScriptSession("closed-session.js", new RecordingHost());
         session.close();
