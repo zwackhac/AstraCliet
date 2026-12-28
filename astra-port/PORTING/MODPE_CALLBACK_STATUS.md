@@ -25,30 +25,48 @@ This is a callback-name allow-list for the isolated JavaScript runtime. It is
 not evidence that Minecraft Bedrock emits these events to ASTRA, and it does
 not verify argument counts, argument types, or legacy-to-Bedrock semantics.
 
+## Launcher event bridge
+
+`ModPeRuntimeEventBridge` owns a bounded `ModPeEventQueue` for one runtime
+lifecycle. The script manager starts and stops the bridge with its existing
+Start enabled / Stop all actions. The bridge rejects posts before start and
+after stop, drains only when explicitly called by a host-selected thread, and
+clears queued events before dispatching `leaveGame` during shutdown.
+
+The Activity does not currently post or drain Minecraft events. There is no
+verified Bedrock event source, so this integration establishes lifecycle and
+queue ownership only; it does not provide live in-game callbacks.
+
+## Native/game event source contract
+
+`ModPeEventSource` now defines the boundary expected of a future verified
+adapter. It provides a listener for immutable `ModPeEvent` values, an error
+callback, and explicit start/stop/running lifecycle methods.
+
+The contract requires an adapter to:
+- Roll back partial registration if startup fails.
+- Stop observing and prevent listener calls after `stop()` returns.
+- Forward immutable event envelopes only; never execute JavaScript on a
+  native/game callback thread.
+- Leave script execution to the host-selected thread that drains the queue.
+
+This is an interface only. No production implementation is connected or
+claimed. The next adapter must be backed by evidence from the exact matching
+APK/DEX and native library, including method descriptors, registration paths,
+argument semantics, and thread/looper behavior.
+
 ## Still not implemented
 
 - A verified event source from the target Minecraft Bedrock process.
 - Verified JNI prototypes and native symbol addresses for the exact target
   package/version/ABI/library hash.
-- Event argument conversion and thread/looper dispatch rules.
+- Verified conversion from real game events to legacy ModPE callback arguments.
 - A reviewed game-world Host implementation.
 
 Until those items are verified, the Activity deliberately uses a disconnected
 Host: player coordinates are unavailable, tile reads return the inert default,
 and tile writes return false. The runtime can load scripts and exercise
 launcher-side callback dispatch tests, but cannot modify the Minecraft world.
-
-
-## Launcher event bridge
-
-`ModPeRuntimeEventBridge` now owns a bounded `ModPeEventQueue`
-for one runtime lifecycle. The script manager starts and stops the bridge with
-its existing Start enabled / Stop all actions. The bridge rejects posts before
-start and after stop, drains only when explicitly called by a host-selected
-thread, and clears queued events before dispatching `leaveGame` during
-shutdown. The Activity does not currently post or drain Minecraft events:
-there is still no verified Bedrock event source, so this integration only
-establishes lifecycle and queue ownership, not live in-game callbacks.
 
 ## Safety / compatibility gate
 
