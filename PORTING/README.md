@@ -50,3 +50,13 @@ The Android shell now loads `libastra_port_probe.so` through a small JNI
 diagnostics bridge and displays the compiled ABI and pointer width. This is
 a build/runtime verification step only. It does not attach to the Minecraft
 process, resolve game symbols, or dispatch live ModPE callbacks.
+
+
+### Legacy script safety checks
+
+The legacy script test workflow provisions Gradle 8.9 directly and runs from the
+`astra-port` project directory. Unit tests cover callback dispatch, retry after
+syntax errors, the allow-listed host API, Java class-access denial, and strict
+integer validation for block coordinates. These tests validate the isolated
+Rhino compatibility layer only; they do not demonstrate Minecraft event
+integration or in-game block access.
