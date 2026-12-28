@@ -29,9 +29,27 @@ public final class ModPeEventSourceControllerTest {
     }
 
     @Test
+    public void eventEmittedDuringSourceStartIsQueuedUntilDrain() {
+        RecordingHost host = new RecordingHost();
+        FakeEventSource source = new FakeEventSource();
+        source.eventOnStart = new ModPeEvent("procCmd", "startup-event");
+        ModPeEventSourceController controller = new ModPeEventSourceController(
+                source, bridge(host));
+
+        ModPeEventSourceController.StartReport report = controller.start();
+
+        assertFalse(report.hasErrors());
+        assertTrue(host.messages.isEmpty());
+        assertEquals(1, controller.drain(8).processed);
+        assertEquals(Arrays.asList("startup-event"), host.messages);
+        controller.stop();
+    }
+
+    @Test
     public void failedSourceStartStopsSourceAndRuntimeBridge() {
         FakeEventSource source = new FakeEventSource();
         source.failStart = true;
+        source.failAfterRegister = true;
         ModPeEventSourceController controller = new ModPeEventSourceController(
                 source, bridge(new RecordingHost()));
 
@@ -73,11 +91,17 @@ public final class ModPeEventSourceControllerTest {
         private Listener listener;
         private boolean running;
         boolean failStart;
+        boolean failAfterRegister;
+        ModPeEvent eventOnStart;
 
         @Override public void start(Listener listener) throws Exception {
-            if (failStart) throw new IOException("simulated start failure");
+            if (failStart && !failAfterRegister) {
+                throw new IOException("simulated start failure");
+            }
             this.listener = listener;
             running = true;
+            if (eventOnStart != null) listener.onEvent(eventOnStart);
+            if (failStart) throw new IOException("simulated partial registration failure");
         }
 
         @Override public void stop() { running = false; }
