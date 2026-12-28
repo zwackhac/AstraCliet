@@ -64,6 +64,7 @@ public final class ApkPatchInspector {
         boolean hasFmod = false;
         String minecraftLibrarySha256 = "unavailable";
         String minecraftElfAbi = "unavailable";
+        String minecraftSymbols = "unavailable";
         int entryCount = 0;
 
         try (ZipFile zip = new ZipFile(apk)) {
@@ -84,8 +85,12 @@ public final class ApkPatchInspector {
                         minecraftLibrarySha256 = hashEntry(zip, entry);
                         try {
                             minecraftElfAbi = ElfIdentityInspector.inspect(readElfHeader(zip, entry)).abi;
-                        } catch (IllegalArgumentException invalidElf) {
-                            minecraftElfAbi = "invalid: " + safe(invalidElf.getMessage());
+                            minecraftSymbols = inspectSymbolMetadata(context, zip, entry);
+                        } catch (Exception invalidElf) {
+                            minecraftSymbols = "unavailable: " + safe(invalidElf.getMessage());
+                            if ("unavailable".equals(minecraftElfAbi)) {
+                                minecraftElfAbi = "invalid: " + safe(invalidElf.getMessage());
+                            }
                         }
                     }
                     if (name.endsWith("/libfmod.so") || name.endsWith("/libfmodL.so")) hasFmod = true;
@@ -124,6 +129,7 @@ public final class ApkPatchInspector {
                 + "\nlibminecraftpe.so: " + hasMinecraft
                 + "\nlibminecraftpe.so SHA-256: " + minecraftLibrarySha256
                 + "\nlibminecraftpe.so ELF ABI: " + minecraftElfAbi
+                + "\nlibminecraftpe.so symbol inventory: " + minecraftSymbols
                 + "\nFMOD library: " + hasFmod
                 + "\nNative libraries:\n" + (nativeLibraries.length() == 0 ? "none found" : nativeLibraries)
                 + "\nDevice ABIs: " + java.util.Arrays.toString(Build.SUPPORTED_ABIS)
@@ -145,6 +151,39 @@ public final class ApkPatchInspector {
         }
         if (offset < 52) throw new IllegalArgumentException("Truncated ELF header");
         return offset == header.length ? header : java.util.Arrays.copyOf(header, offset);
+    }
+
+    private static String inspectSymbolMetadata(Context context, ZipFile zip,
+                                                ZipEntry entry) throws Exception {
+        if (entry.getSize() > MAX_APK_BYTES) {
+            throw new IllegalArgumentException("Native library exceeds 512 MiB inspection limit");
+        }
+        File temp = File.createTempFile("astra-elf-inspect-", ".so", context.getCacheDir());
+        try {
+            long total = 0;
+            try (InputStream input = zip.getInputStream(entry);
+                 FileOutputStream output = new FileOutputStream(temp)) {
+                byte[] buffer = new byte[32 * 1024];
+                int count;
+                while ((count = input.read(buffer)) != -1) {
+                    total += count;
+                    if (total > MAX_APK_BYTES) {
+                        throw new IllegalArgumentException("Expanded native library exceeds 512 MiB limit");
+                    }
+                    output.write(buffer, 0, count);
+                }
+            }
+            ElfSectionInspector.Summary summary = ElfFileSectionInspector.inspect(temp);
+            return "sections=" + summary.sectionCount
+                    + ", symtabs=" + summary.symbolTableCount
+                    + ", dynsyms=" + summary.dynamicSymbolTableCount
+                    + ", symbols=" + summary.symbolCount
+                    + ", named=" + summary.namedSymbolCount
+                    + ", defined-global/weak=" + summary.definedGlobalSymbolCount;
+        } finally {
+            //noinspection ResultOfMethodCallIgnored
+            temp.delete();
+        }
     }
 
     private static String hashEntry(ZipFile zip, ZipEntry entry) throws Exception {
