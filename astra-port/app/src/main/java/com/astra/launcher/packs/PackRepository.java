@@ -11,6 +11,10 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
+import java.util.Locale;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -77,14 +81,11 @@ public final class PackRepository {
                 out.getFD().sync();
             }
             PackInfo info = inspectFile(temp, safeName);
-            if (!temp.renameTo(target)) {
-                try (FileInputStream in = new FileInputStream(temp);
-                     FileOutputStream out = new FileOutputStream(target)) {
-                    byte[] buffer = new byte[8192];
-                    int count;
-                    while ((count = in.read(buffer)) != -1) out.write(buffer, 0, count);
-                    out.getFD().sync();
-                }
+            try {
+                Files.move(temp.toPath(), target.toPath(),
+                        StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            } catch (AtomicMoveNotSupportedException ignored) {
+                Files.move(temp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING);
             }
             return inspectFile(target, safeName);
         } finally {
@@ -94,8 +95,10 @@ public final class PackRepository {
     }
 
     public synchronized List<PackInfo> list() {
-        File[] files = directory.listFiles((dir, name) ->
-                name.endsWith(".mcpack") || name.endsWith(".mcaddon"));
+        File[] files = directory.listFiles((dir, name) -> {
+            String lower = name.toLowerCase(Locale.ROOT);
+            return lower.endsWith(".mcpack") || lower.endsWith(".mcaddon");
+        });
         List<PackInfo> result = new ArrayList<>();
         if (files != null) {
             for (File file : files) {
@@ -103,7 +106,7 @@ public final class PackRepository {
                 catch (IOException ignored) { }
             }
         }
-        Collections.sort(result, Comparator.comparing(p -> p.name.toLowerCase()));
+        Collections.sort(result, Comparator.comparing(p -> p.name.toLowerCase(Locale.ROOT)));
         return result;
     }
 
@@ -163,7 +166,6 @@ public final class PackRepository {
             throw new IOException("Invalid pack archive: " + error.getMessage(), error);
         }
         if (manifest == null) throw new IOException("manifest.json not found");
-        if (manifest == null) throw new IOException("manifest.json not found");
         try {
             JSONObject root = new JSONObject(new String(manifest, StandardCharsets.UTF_8));
             JSONObject header = root.getJSONObject("header");
@@ -179,7 +181,7 @@ public final class PackRepository {
                 if ("resources".equals(moduleType)) type = "Resource Pack";
                 else if ("data".equals(moduleType) || "script".equals(moduleType)) type = "Behavior Pack";
             }
-            if (fileName.toLowerCase().endsWith(".mcaddon") && manifestCount > 1) {
+            if (fileName.toLowerCase(Locale.ROOT).endsWith(".mcaddon") && manifestCount > 1) {
                 type = "Addon bundle · " + manifestCount + " manifests";
             }
             return new PackInfo(fileName, name, description, uuid, version, type,
@@ -197,17 +199,6 @@ public final class PackRepository {
             if ("..".equals(segment) || ".".equals(segment)) return false;
         }
         return true;
-    }
-
-    private static byte[] readLimited(InputStream input, int limit) throws IOException {
-        java.io.ByteArrayOutputStream output = new java.io.ByteArrayOutputStream();
-        byte[] buffer = new byte[4096];
-        int count;
-        while ((count = input.read(buffer)) != -1) {
-            if (output.size() + count > limit) throw new IOException("Manifest exceeds size limit");
-            output.write(buffer, 0, count);
-        }
-        return output.toByteArray();
     }
 
     private File safeFile(String name) throws IOException {
