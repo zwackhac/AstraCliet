@@ -191,7 +191,7 @@ public final class PackRepository {
         }
     }
 
-    private static boolean isSafeEntryPath(String path) {
+    static boolean isSafeEntryPath(String path) {
         if (path == null || path.isEmpty() || path.startsWith("/")
                 || path.indexOf('\\') >= 0 || path.indexOf(':') >= 0) return false;
         String[] segments = path.split("/");
@@ -210,7 +210,7 @@ public final class PackRepository {
         return file;
     }
 
-    private static String normalizeName(String name) throws IOException {
+    static String normalizeName(String name) throws IOException {
         if (name == null || !name.matches("(?i)[A-Za-z0-9_. -]+\\.(mcpack|mcaddon)")) {
             throw new IOException("Only simple .mcpack or .mcaddon filenames are allowed");
         }
