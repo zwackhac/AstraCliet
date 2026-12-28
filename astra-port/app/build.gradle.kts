@@ -43,4 +43,6 @@ dependencies {
     implementation("androidx.core:core:1.15.0")
 
     testImplementation("junit:junit:4.13.2")
+    // Use the real JSON implementation in local JVM tests instead of Android's mocked stubs.
+    testImplementation("org.json:json:20240303")
 }
