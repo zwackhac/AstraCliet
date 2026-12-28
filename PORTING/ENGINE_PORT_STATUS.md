@@ -2,9 +2,7 @@
 
 ## Honest status
 
-The native BlockLauncher engine is **not ported** into the Gradle app yet. The current
-`libastra_port_probe.so` is only an ARMv7/JNI diagnostic library. The upstream
-`upstream/MCPELauncher` submodule is source reference material, not a linked runtime.
+The native BlockLauncher game engine is **not ported** into the Gradle app yet. The app now builds two separate native libraries: `libastra_port_probe.so` for ABI diagnostics and `libastra_engine.so` for an isolated ASTRA engine-core lifecycle/JNI boundary. The upstream `upstream/MCPELauncher` submodule is source reference material, not a linked runtime.
 
 ## What the pinned upstream engine actually depends on
 
@@ -51,6 +49,7 @@ or memory corruption, so the Gradle build intentionally does not compile or load
 ## Current safe boundary
 
 - ARMv7 native library load and ABI reporting: implemented.
+- Isolated native engine-core initialize/status/shutdown JNI lifecycle: implemented; this is not a Minecraft adapter.
 - Rhino script parsing and restricted callback sessions: implemented.
 - Live Minecraft process attachment: not implemented.
 - Live world/player/block/entity APIs: not implemented.
