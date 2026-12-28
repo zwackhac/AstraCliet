@@ -175,7 +175,7 @@ public final class ModPeScriptSessionTest {
         session.load(
                 "clientMessage = function(message) { throw new Error('replaced'); };" +
                 "delete clientMessage;" +
-                "clientMessage('api remains installed');"
+                "function newLevel() { clientMessage('api remains installed'); }"
         );
 
         assertTrue(session.dispatch("newLevel"));
