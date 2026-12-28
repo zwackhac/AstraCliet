@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.Gravity;
+import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -33,6 +34,7 @@ public final class ScriptManagerActivity extends Activity {
     private ScriptRepository repository;
     private LinearLayout scriptList;
     private TextView logView;
+    private ScrollView logScroll;
     private final StringBuilder logBuffer = new StringBuilder();
     private static final int MAX_LOG_CHARS = 16 * 1024;
     private final Map<String, ModPeScriptSession> activeSessions = new HashMap<>();
@@ -85,7 +87,7 @@ public final class ScriptManagerActivity extends Activity {
         logHeader.addView(clearLog, new LinearLayout.LayoutParams(-2, -2));
         root.addView(logHeader);
 
-        ScrollView logScroll = new ScrollView(this);
+        logScroll = new ScrollView(this);
         logView = new TextView(this);
         logView.setTextIsSelectable(true);
         logScroll.addView(logView);
@@ -275,7 +277,7 @@ public final class ScriptManagerActivity extends Activity {
             if (nextLine >= 0) logBuffer.delete(0, nextLine + 1);
         }
         logView.setText(logBuffer.toString());
-        logView.post(() -> logView.scrollTo(0, logView.getBottom()));
+        logScroll.post(() -> logScroll.fullScroll(View.FOCUS_DOWN));
     }
 
     private int dp(int value) {
