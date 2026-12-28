@@ -97,7 +97,8 @@ public final class ModPeApi {
         private static int integer(Object value) {
             double number = Context.toNumber(value);
             if (Double.isNaN(number) || Double.isInfinite(number)
-                    || number < Integer.MIN_VALUE || number > Integer.MAX_VALUE) {
+                    || number < Integer.MIN_VALUE || number > Integer.MAX_VALUE
+                    || number != Math.rint(number)) {
                 throw Context.reportRuntimeError("Expected a finite 32-bit integer");
             }
             return (int) number;

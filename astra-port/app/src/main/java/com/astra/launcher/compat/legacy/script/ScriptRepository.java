@@ -10,10 +10,14 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Storage-only migration of BlockLauncher's script library.
@@ -53,14 +57,15 @@ public final class ScriptRepository {
                 }
                 out.getFD().sync();
             }
-            if (!temp.renameTo(target)) {
-                try (FileInputStream in = new FileInputStream(temp);
-                     FileOutputStream out = new FileOutputStream(target)) {
-                    byte[] buffer = new byte[8192];
-                    int count;
-                    while ((count = in.read(buffer)) != -1) out.write(buffer, 0, count);
-                    out.getFD().sync();
-                }
+            // Replace an existing script only after the complete new file is ready.
+            // Prefer an atomic rename so an interrupted import cannot truncate the old script.
+            try {
+                Files.move(temp.toPath(), target.toPath(),
+                        StandardCopyOption.ATOMIC_MOVE,
+                        StandardCopyOption.REPLACE_EXISTING);
+            } catch (AtomicMoveNotSupportedException unsupported) {
+                Files.move(temp.toPath(), target.toPath(),
+                        StandardCopyOption.REPLACE_EXISTING);
             }
             return describe(id, target);
         } finally {
@@ -90,7 +95,7 @@ public final class ScriptRepository {
         if (files != null) {
             for (File file : files) result.add(describe(file.getName(), file));
         }
-        Collections.sort(result, Comparator.comparing(item -> item.id.toLowerCase()));
+        Collections.sort(result, Comparator.comparing(item -> item.id.toLowerCase(Locale.ROOT)));
         return result;
     }
 
@@ -122,7 +127,13 @@ public final class ScriptRepository {
     private static String normalizeId(String input) throws IOException {
         if (input == null) throw new IOException("Missing script filename");
         String name = new File(input).getName();
-        if (!name.equals(input) || name.contains("..") || !name.matches("[A-Za-z0-9_. -]+\\.js")) {
+        if (!name.equals(input) || name.contains("..")
+                || !name.toLowerCase(Locale.ROOT).endsWith(".js")) {
+            throw new IOException("Only simple .js filenames are allowed");
+        }
+        // Store one canonical extension so .JS imports also appear in the script list.
+        name = name.substring(0, name.length() - 3) + ".js";
+        if (!name.matches("[A-Za-z0-9_. -]+\\.js")) {
             throw new IOException("Only simple .js filenames are allowed");
         }
         return name;

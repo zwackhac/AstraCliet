@@ -11,6 +11,10 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
+import java.util.Locale;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -25,6 +29,8 @@ import java.util.zip.ZipInputStream;
 public final class PackRepository {
     public static final int MAX_ARCHIVE_BYTES = 64 * 1024 * 1024;
     private static final int MAX_MANIFEST_BYTES = 256 * 1024;
+    private static final int MAX_ARCHIVE_ENTRIES = 10_000;
+    private static final long MAX_UNCOMPRESSED_BYTES = 256L * 1024 * 1024;
     private final File directory;
 
     public static final class PackInfo {
@@ -51,9 +57,17 @@ public final class PackRepository {
     }
 
     public PackRepository(Context context) throws IOException {
-        directory = new File(context.getApplicationContext().getFilesDir(), "bedrock-pack-library");
+        this(new File(context.getApplicationContext().getFilesDir(), "bedrock-pack-library"));
+    }
+
+    // Package-private constructor keeps archive import testable without an Android runtime.
+    PackRepository(File directory) throws IOException {
+        this.directory = directory;
         if (!directory.exists() && !directory.mkdirs()) {
             throw new IOException("Cannot create pack library");
+        }
+        if (!directory.isDirectory()) {
+            throw new IOException("Pack library path is not a directory");
         }
     }
 
@@ -74,15 +88,12 @@ public final class PackRepository {
                 }
                 out.getFD().sync();
             }
-            PackInfo info = inspectFile(temp, safeName);
-            if (!temp.renameTo(target)) {
-                try (FileInputStream in = new FileInputStream(temp);
-                     FileOutputStream out = new FileOutputStream(target)) {
-                    byte[] buffer = new byte[8192];
-                    int count;
-                    while ((count = in.read(buffer)) != -1) out.write(buffer, 0, count);
-                    out.getFD().sync();
-                }
+            inspectFile(temp, safeName);
+            try {
+                Files.move(temp.toPath(), target.toPath(),
+                        StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            } catch (AtomicMoveNotSupportedException ignored) {
+                Files.move(temp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING);
             }
             return inspectFile(target, safeName);
         } finally {
@@ -92,8 +103,10 @@ public final class PackRepository {
     }
 
     public synchronized List<PackInfo> list() {
-        File[] files = directory.listFiles((dir, name) ->
-                name.endsWith(".mcpack") || name.endsWith(".mcaddon"));
+        File[] files = directory.listFiles((dir, name) -> {
+            String lower = name.toLowerCase(Locale.ROOT);
+            return lower.endsWith(".mcpack") || lower.endsWith(".mcaddon");
+        });
         List<PackInfo> result = new ArrayList<>();
         if (files != null) {
             for (File file : files) {
@@ -101,7 +114,7 @@ public final class PackRepository {
                 catch (IOException ignored) { }
             }
         }
-        Collections.sort(result, Comparator.comparing(p -> p.name.toLowerCase()));
+        Collections.sort(result, Comparator.comparing(p -> p.name.toLowerCase(Locale.ROOT)));
         return result;
     }
 
@@ -119,18 +132,41 @@ public final class PackRepository {
     private PackInfo inspectFile(File archive, String fileName) throws IOException {
         byte[] manifest = null;
         int manifestCount = 0;
+        long expandedBytes = 0;
+        int entryCount = 0;
         try (ZipInputStream zip = new ZipInputStream(new FileInputStream(archive))) {
             ZipEntry entry;
+            byte[] buffer = new byte[8192];
             while ((entry = zip.getNextEntry()) != null) {
+                if (++entryCount > MAX_ARCHIVE_ENTRIES) {
+                    throw new IOException("Archive contains too many entries");
+                }
                 String entryName = entry.getName();
                 if (!isSafeEntryPath(entryName)) {
                     throw new IOException("Unsafe archive entry path");
                 }
-                if (!entry.isDirectory() && (entryName.equals("manifest.json")
-                        || entryName.endsWith("/manifest.json"))) {
-                    manifestCount++;
-                    byte[] current = readLimited(zip, MAX_MANIFEST_BYTES);
-                    if (manifest == null) manifest = current;
+                boolean isManifest = !entry.isDirectory()
+                        && (entryName.equals("manifest.json")
+                        || entryName.endsWith("/manifest.json"));
+                if (isManifest) manifestCount++;
+
+                java.io.ByteArrayOutputStream manifestOutput = isManifest
+                        ? new java.io.ByteArrayOutputStream() : null;
+                int count;
+                while ((count = zip.read(buffer)) != -1) {
+                    expandedBytes += count;
+                    if (expandedBytes > MAX_UNCOMPRESSED_BYTES) {
+                        throw new IOException("Archive expands beyond 256 MiB");
+                    }
+                    if (manifestOutput != null) {
+                        if (manifestOutput.size() + count > MAX_MANIFEST_BYTES) {
+                            throw new IOException("Manifest exceeds size limit");
+                        }
+                        manifestOutput.write(buffer, 0, count);
+                    }
+                }
+                if (manifestOutput != null && manifest == null) {
+                    manifest = manifestOutput.toByteArray();
                 }
                 zip.closeEntry();
             }
@@ -153,7 +189,7 @@ public final class PackRepository {
                 if ("resources".equals(moduleType)) type = "Resource Pack";
                 else if ("data".equals(moduleType) || "script".equals(moduleType)) type = "Behavior Pack";
             }
-            if (fileName.toLowerCase().endsWith(".mcaddon") && manifestCount > 1) {
+            if (fileName.toLowerCase(Locale.ROOT).endsWith(".mcaddon") && manifestCount > 1) {
                 type = "Addon bundle · " + manifestCount + " manifests";
             }
             return new PackInfo(fileName, name, description, uuid, version, type,
@@ -163,7 +199,7 @@ public final class PackRepository {
         }
     }
 
-    private static boolean isSafeEntryPath(String path) {
+    static boolean isSafeEntryPath(String path) {
         if (path == null || path.isEmpty() || path.startsWith("/")
                 || path.indexOf('\\') >= 0 || path.indexOf(':') >= 0) return false;
         String[] segments = path.split("/");
@@ -171,17 +207,6 @@ public final class PackRepository {
             if ("..".equals(segment) || ".".equals(segment)) return false;
         }
         return true;
-    }
-
-    private static byte[] readLimited(InputStream input, int limit) throws IOException {
-        java.io.ByteArrayOutputStream output = new java.io.ByteArrayOutputStream();
-        byte[] buffer = new byte[4096];
-        int count;
-        while ((count = input.read(buffer)) != -1) {
-            if (output.size() + count > limit) throw new IOException("Manifest exceeds size limit");
-            output.write(buffer, 0, count);
-        }
-        return output.toByteArray();
     }
 
     private File safeFile(String name) throws IOException {
@@ -193,8 +218,8 @@ public final class PackRepository {
         return file;
     }
 
-    private static String normalizeName(String name) throws IOException {
-        if (name == null || !name.matches("[A-Za-z0-9_. -]+\\.(mcpack|mcaddon)")) {
+    static String normalizeName(String name) throws IOException {
+        if (name == null || !name.matches("(?i)[A-Za-z0-9_. -]+\\.(mcpack|mcaddon)")) {
             throw new IOException("Only simple .mcpack or .mcaddon filenames are allowed");
         }
         return name;

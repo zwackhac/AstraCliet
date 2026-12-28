@@ -61,7 +61,17 @@ public final class ModPeScriptSession {
             configure(context);
             Object value = ScriptableObject.getProperty(scope, callback);
             if (!(value instanceof Function)) return false;
-            ((Function) value).call(context, scope, scope, args == null ? new Object[0] : args);
+            try {
+                ((Function) value).call(
+                        context, scope, scope, args == null ? new Object[0] : args);
+            } catch (RuntimeException error) {
+                String detail = error.getMessage();
+                if (detail == null || detail.trim().isEmpty()) {
+                    detail = error.getClass().getSimpleName();
+                }
+                throw new EvaluatorException(
+                        "Callback '" + callback + "' failed: " + detail);
+            }
             return true;
         } finally {
             Context.exit();

@@ -48,6 +48,11 @@ public final class MainActivity extends Activity {
                 startActivity(new Intent(this, ScriptManagerActivity.class)));
         root.addView(scriptsButton, buttonParams);
 
+        Button inspectApkButton = new Button(this);
+        inspectApkButton.setText("Inspect MCPE APK (offline)");
+        inspectApkButton.setOnClickListener(view -> chooseApkForInspection());
+        root.addView(inspectApkButton, buttonParams);
+
         Button packsButton = new Button(this);
         packsButton.setText("Resource / Behavior Packs");
         packsButton.setOnClickListener(view ->
@@ -55,6 +60,7 @@ public final class MainActivity extends Activity {
         root.addView(packsButton, buttonParams);
 
         setContentView(root);
+        NativeEngineBridge.initialize();
         refreshInstallState();
     }
 
@@ -66,10 +72,34 @@ public final class MainActivity extends Activity {
 
     private void refreshInstallState() {
         boolean installed = getPackageManager().getLaunchIntentForPackage(MINECRAFT_PACKAGE) != null;
-        String gameStatus = installed ? "Minecraft Bedrock detected." 
+        String gameStatus = installed ? "Minecraft Bedrock detected."
                 : "Minecraft Bedrock is not installed or has no launch activity.";
-        status.setText(gameStatus + "\n\n" + NativePortBridge.getBuildInfo());
+        status.setText(gameStatus + "\n\n" + GameTargetInspector.inspect(this)
+                + "\n\n" + NativePortBridge.getBuildInfo()
+                + "\n\n" + NativeEngineBridge.getStatus());
         launchButton.setEnabled(installed);
+    }
+
+    private void chooseApkForInspection() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("application/vnd.android.package-archive");
+        startActivityForResult(intent, 7101);
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == 7101 && resultCode == RESULT_OK && data != null && data.getData() != null) {
+            status.setText("Inspecting APK offline…");
+            android.net.Uri apkUri = data.getData();
+            new Thread(() -> {
+                String report = ApkPatchInspector.inspect(this, apkUri);
+                runOnUiThread(() -> {
+                    if (!isFinishing() && !isDestroyed()) status.setText(report);
+                });
+            }, "astra-apk-inspector").start();
+        }
     }
 
     private void launchMinecraft() {
@@ -80,6 +110,12 @@ public final class MainActivity extends Activity {
         } else {
             refreshInstallState();
         }
+    }
+
+    @Override
+    protected void onDestroy() {
+        NativeEngineBridge.shutdown();
+        super.onDestroy();
     }
 
     private int dp(int value) {

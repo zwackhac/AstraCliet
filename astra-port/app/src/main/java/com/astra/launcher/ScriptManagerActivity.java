@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.Gravity;
+import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -12,15 +13,17 @@ import android.widget.TextView;
 
 import com.astra.launcher.compat.legacy.script.ModPeApi;
 import com.astra.launcher.compat.legacy.script.ModPeScriptSession;
-import com.astra.launcher.compat.legacy.script.RhinoScriptRuntime;
 import com.astra.launcher.compat.legacy.script.ScriptDescriptor;
 import com.astra.launcher.compat.legacy.script.ScriptRepository;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.text.SimpleDateFormat;
+import java.util.Date;
 import java.util.List;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Locale;
 
 /**
  * Basic local ModPE script manager. Scripts run in Rhino's restricted scope;
@@ -31,6 +34,9 @@ public final class ScriptManagerActivity extends Activity {
     private ScriptRepository repository;
     private LinearLayout scriptList;
     private TextView logView;
+    private ScrollView logScroll;
+    private final StringBuilder logBuffer = new StringBuilder();
+    private static final int MAX_LOG_CHARS = 16 * 1024;
     private final Map<String, ModPeScriptSession> activeSessions = new HashMap<>();
 
     @Override
@@ -64,19 +70,31 @@ public final class ScriptManagerActivity extends Activity {
         scroll.addView(scriptList);
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
 
+        LinearLayout logHeader = new LinearLayout(this);
+        logHeader.setOrientation(LinearLayout.HORIZONTAL);
+        logHeader.setGravity(Gravity.CENTER_VERTICAL);
         TextView logTitle = new TextView(this);
         logTitle.setText("Script log");
         logTitle.setTextSize(16);
-        root.addView(logTitle);
+        logHeader.addView(logTitle, new LinearLayout.LayoutParams(0, -2, 1));
 
-        ScrollView logScroll = new ScrollView(this);
+        Button clearLog = new Button(this);
+        clearLog.setText("Clear");
+        clearLog.setOnClickListener(v -> {
+            logBuffer.setLength(0);
+            logView.setText("");
+        });
+        logHeader.addView(clearLog, new LinearLayout.LayoutParams(-2, -2));
+        root.addView(logHeader);
+
+        logScroll = new ScrollView(this);
         logView = new TextView(this);
-        logView.setText("Ready. Game APIs are currently disconnected.");
         logView.setTextIsSelectable(true);
         logScroll.addView(logView);
         root.addView(logScroll, new LinearLayout.LayoutParams(-1, dp(100)));
 
         setContentView(root);
+        appendLog("Ready. Game APIs are currently disconnected.");
         refreshScripts();
     }
 
@@ -94,14 +112,15 @@ public final class ScriptManagerActivity extends Activity {
         Uri uri = data.getData();
         if (uri == null) return;
         String name = queryDisplayName(uri);
-        if (name == null || !name.toLowerCase().endsWith(".js")) {
+        if (name == null || !name.toLowerCase(Locale.ROOT).endsWith(".js")) {
             appendLog("Import failed: choose a .js file.");
             return;
         }
         try {
-            InputStream input = getContentResolver().openInputStream(uri);
-            if (input == null) throw new IOException("Cannot open selected file");
-            repository.importScript(name, input);
+            try (InputStream input = getContentResolver().openInputStream(uri)) {
+                if (input == null) throw new IOException("Cannot open selected file");
+                repository.importScript(name, input);
+            }
             appendLog("Imported: " + name);
             refreshScripts();
         } catch (Exception error) {
@@ -139,9 +158,17 @@ public final class ScriptManagerActivity extends Activity {
         row.setPadding(0, dp(8), 0, dp(8));
 
         TextView name = new TextView(this);
-        name.setText(script.displayName + " · " + (script.sizeBytes / 1024) + " KB");
+        String sizeLabel = script.sizeBytes < 1024
+                ? script.sizeBytes + " B"
+                : String.format(Locale.ROOT, "%.1f KB", script.sizeBytes / 1024.0);
+        name.setText(script.displayName + " · " + sizeLabel);
         name.setTextSize(16);
         row.addView(name);
+
+        TextView status = new TextView(this);
+        status.setText(script.enabled ? "Enabled" : "Disabled");
+        status.setTextSize(12);
+        row.addView(status);
 
         LinearLayout actions = new LinearLayout(this);
         actions.setOrientation(LinearLayout.HORIZONTAL);
@@ -150,7 +177,9 @@ public final class ScriptManagerActivity extends Activity {
         toggle.setText(script.enabled ? "Disable" : "Enable");
         toggle.setOnClickListener(v -> {
             try {
-                repository.setEnabled(script.id, !script.enabled);
+                boolean enabling = !script.enabled;
+                if (!enabling) stopScript(script.id);
+                repository.setEnabled(script.id, enabling);
                 refreshScripts();
             } catch (IOException error) {
                 appendLog("Toggle error: " + error.getMessage());
@@ -168,6 +197,7 @@ public final class ScriptManagerActivity extends Activity {
         delete.setText("Delete");
         delete.setOnClickListener(v -> {
             try {
+                stopScript(script.id);
                 repository.deleteScript(script.id);
                 appendLog("Deleted: " + script.id);
                 refreshScripts();
@@ -182,15 +212,12 @@ public final class ScriptManagerActivity extends Activity {
     }
 
     private void runScript(String id) {
-        ModPeScriptSession existing = activeSessions.remove(id);
-        if (existing != null) {
-            try { existing.dispatch("leaveGame"); }
-            catch (Throwable error) { appendLog("leaveGame error: " + error.getMessage()); }
-            existing.close();
-            appendLog("Stopped " + id);
+        if (activeSessions.containsKey(id)) {
+            stopScript(id);
             refreshScripts();
             return;
         }
+        ModPeScriptSession pendingSession = null;
         try {
             String source = repository.readSource(id);
             ModPeScriptSession session = new ModPeScriptSession(id, new ModPeApi.Host() {
@@ -201,30 +228,56 @@ public final class ScriptManagerActivity extends Activity {
                 @Override public int getTile(int x, int y, int z) { return 0; }
                 @Override public boolean setTile(int x, int y, int z, int blockId, int data) { return false; }
             });
+            pendingSession = session;
             session.load(source);
-            activeSessions.put(id, session);
+            // Do not publish a session as running until its startup callback succeeds.
             session.dispatch("newLevel");
+            activeSessions.put(id, session);
             appendLog("Started " + id + " · game APIs remain disconnected.");
             refreshScripts();
         } catch (Throwable error) {
+            // A failed load/start must not leave an unreachable Rhino scope behind.
+            if (pendingSession != null) pendingSession.close();
             appendLog("ERROR " + id + ": " + error.getClass().getSimpleName()
                     + " — " + error.getMessage());
+            refreshScripts();
         }
+    }
+
+    private void stopScript(String id) {
+        ModPeScriptSession session = activeSessions.remove(id);
+        if (session == null) return;
+        try {
+            session.dispatch("leaveGame");
+        } catch (Throwable error) {
+            appendLog("leaveGame error: " + error.getMessage());
+        } finally {
+            session.close();
+        }
+        appendLog("Stopped " + id);
     }
 
     @Override
     protected void onPause() {
-        for (Map.Entry<String, ModPeScriptSession> entry : activeSessions.entrySet()) {
-            try { entry.getValue().dispatch("leaveGame"); }
-            catch (Throwable error) { appendLog("leaveGame error: " + error.getMessage()); }
-            entry.getValue().close();
+        for (String id : new java.util.ArrayList<>(activeSessions.keySet())) {
+            stopScript(id);
         }
-        activeSessions.clear();
         super.onPause();
     }
 
     private void appendLog(String message) {
-        logView.append("\n" + message);
+        if (logView == null) return;
+        String timestamp = new SimpleDateFormat("HH:mm:ss", Locale.ROOT)
+                .format(new Date());
+        logBuffer.append('[').append(timestamp).append("] ")
+                .append(message == null ? "(no details)" : message).append('\n');
+        if (logBuffer.length() > MAX_LOG_CHARS) {
+            logBuffer.delete(0, logBuffer.length() - MAX_LOG_CHARS);
+            int nextLine = logBuffer.indexOf("\n");
+            if (nextLine >= 0) logBuffer.delete(0, nextLine + 1);
+        }
+        logView.setText(logBuffer.toString());
+        logScroll.post(() -> logScroll.fullScroll(View.FOCUS_DOWN));
     }
 
     private int dp(int value) {
