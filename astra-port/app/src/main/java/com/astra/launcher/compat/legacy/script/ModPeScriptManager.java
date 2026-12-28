@@ -39,10 +39,11 @@ public final class ModPeScriptManager {
     }
 
     /**
-     * Dispatches a callback to every loaded script. One script's exception
-     * does not prevent later scripts from receiving the same event.
+     * Dispatches only known legacy callback names. The allow-list does not
+     * establish event parameter semantics or a live Minecraft bridge.
      */
     public synchronized DispatchReport dispatch(String callback, Object... args) {
+        ModPeCallbackRegistry.requireSupportedName(callback);
         if (closed) return new DispatchReport(0, 0, Collections.<String>emptyList());
         int invoked = 0;
         int failed = 0;
