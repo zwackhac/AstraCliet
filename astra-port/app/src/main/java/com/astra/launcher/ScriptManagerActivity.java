@@ -18,6 +18,8 @@ import com.astra.launcher.compat.legacy.script.ScriptRepository;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.text.SimpleDateFormat;
+import java.util.Date;
 import java.util.List;
 import java.util.HashMap;
 import java.util.Map;
@@ -32,6 +34,8 @@ public final class ScriptManagerActivity extends Activity {
     private ScriptRepository repository;
     private LinearLayout scriptList;
     private TextView logView;
+    private final StringBuilder logBuffer = new StringBuilder();
+    private static final int MAX_LOG_CHARS = 16 * 1024;
     private final Map<String, ModPeScriptSession> activeSessions = new HashMap<>();
 
     @Override
@@ -65,19 +69,31 @@ public final class ScriptManagerActivity extends Activity {
         scroll.addView(scriptList);
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
 
+        LinearLayout logHeader = new LinearLayout(this);
+        logHeader.setOrientation(LinearLayout.HORIZONTAL);
+        logHeader.setGravity(Gravity.CENTER_VERTICAL);
         TextView logTitle = new TextView(this);
         logTitle.setText("Script log");
         logTitle.setTextSize(16);
-        root.addView(logTitle);
+        logHeader.addView(logTitle, new LinearLayout.LayoutParams(0, -2, 1));
+
+        Button clearLog = new Button(this);
+        clearLog.setText("Clear");
+        clearLog.setOnClickListener(v -> {
+            logBuffer.setLength(0);
+            logView.setText("");
+        });
+        logHeader.addView(clearLog, new LinearLayout.LayoutParams(-2, -2));
+        root.addView(logHeader);
 
         ScrollView logScroll = new ScrollView(this);
         logView = new TextView(this);
-        logView.setText("Ready. Game APIs are currently disconnected.");
         logView.setTextIsSelectable(true);
         logScroll.addView(logView);
         root.addView(logScroll, new LinearLayout.LayoutParams(-1, dp(100)));
 
         setContentView(root);
+        appendLog("Ready. Game APIs are currently disconnected.");
         refreshScripts();
     }
 
@@ -241,7 +257,18 @@ public final class ScriptManagerActivity extends Activity {
     }
 
     private void appendLog(String message) {
-        logView.append("\n" + message);
+        if (logView == null) return;
+        String timestamp = new SimpleDateFormat("HH:mm:ss", Locale.ROOT)
+                .format(new Date());
+        logBuffer.append('[').append(timestamp).append("] ")
+                .append(message == null ? "(no details)" : message).append('\n');
+        if (logBuffer.length() > MAX_LOG_CHARS) {
+            logBuffer.delete(0, logBuffer.length() - MAX_LOG_CHARS);
+            int nextLine = logBuffer.indexOf("\n");
+            if (nextLine >= 0) logBuffer.delete(0, nextLine + 1);
+        }
+        logView.setText(logBuffer.toString());
+        logView.post(() -> logView.scrollTo(0, logView.getBottom()));
     }
 
     private int dp(int value) {
