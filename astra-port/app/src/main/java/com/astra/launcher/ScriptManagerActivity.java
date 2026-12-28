@@ -267,8 +267,11 @@ public final class ScriptManagerActivity extends Activity {
         if (current == null) return;
         runtimeController = null;
         try {
-            current.stop();
-            appendLog("Runtime stopped; leaveGame dispatched and script scopes closed.");
+            com.astra.launcher.compat.legacy.script.ModPeScriptManager.DispatchReport report =
+                    current.stop();
+            appendLog("Runtime stopped; leaveGame callbacks invoked: "
+                    + report.invoked + ", failed: " + report.failed + ".");
+            for (String error : report.errors) appendLog("STOP ERROR " + error);
         } catch (Throwable error) {
             appendLog("Runtime stop error: " + error.getMessage());
         } finally {
