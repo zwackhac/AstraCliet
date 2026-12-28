@@ -27,8 +27,8 @@ Java_com_astra_launcher_NativePortBridge_nativeBuildInfo(JNIEnv* env, jclass) {
 #else
     const char* abi = "unknown ABI";
 #endif
-    const std::string info = std::string("Native bridge: loaded\\nBuild ABI: ") + abi
-            + "\\nPointer width: " + std::to_string(sizeof(void*) * 8u) + "-bit"
-            + "\\nGame hooks: not connected";
+    const std::string info = std::string("Native bridge: loaded\nBuild ABI: ") + abi
+            + "\nPointer width: " + std::to_string(sizeof(void*) * 8u) + "-bit"
+            + "\nGame hooks: not connected";
     return env->NewStringUTF(info.c_str());
 }

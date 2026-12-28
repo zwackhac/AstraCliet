@@ -68,7 +68,7 @@ public final class MainActivity extends Activity {
         boolean installed = getPackageManager().getLaunchIntentForPackage(MINECRAFT_PACKAGE) != null;
         String gameStatus = installed ? "Minecraft Bedrock detected." 
                 : "Minecraft Bedrock is not installed or has no launch activity.";
-        status.setText(gameStatus + "\\n\\n" + NativePortBridge.getBuildInfo());
+        status.setText(gameStatus + "\n\n" + NativePortBridge.getBuildInfo());
         launchButton.setEnabled(installed);
     }
 
