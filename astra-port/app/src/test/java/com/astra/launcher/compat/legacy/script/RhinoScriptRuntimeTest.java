@@ -44,4 +44,28 @@ public final class RhinoScriptRuntimeTest {
             // Safe standard objects and the class shutter deny Java access.
         }
     }
+
+    @Test
+    public void rejectsScriptsLargerThanSourceLimit() {
+        StringBuilder source = new StringBuilder(256 * 1024 + 1);
+        for (int i = 0; i < 256 * 1024 + 1; i++) {
+            source.append(' ');
+        }
+        try {
+            RhinoScriptRuntime.evaluate(source.toString(), "oversize-test.js");
+            fail("Oversized source must be rejected before evaluation");
+        } catch (IllegalArgumentException expected) {
+            assertTrue(expected.getMessage().contains("256 KiB"));
+        }
+    }
+
+    @Test
+    public void stopsInfiniteScriptExecution() {
+        try {
+            RhinoScriptRuntime.evaluate("while (true) {}", "instruction-limit-test.js");
+            fail("Non-terminating scripts must hit the execution limit");
+        } catch (RuntimeException expected) {
+            assertTrue(expected.getMessage().contains("limit exceeded"));
+        }
+    }
 }
