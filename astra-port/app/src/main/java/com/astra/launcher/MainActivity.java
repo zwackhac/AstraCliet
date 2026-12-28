@@ -67,9 +67,10 @@ public final class MainActivity extends Activity {
 
     private void refreshInstallState() {
         boolean installed = getPackageManager().getLaunchIntentForPackage(MINECRAFT_PACKAGE) != null;
-        String gameStatus = installed ? "Minecraft Bedrock detected." 
+        String gameStatus = installed ? "Minecraft Bedrock detected."
                 : "Minecraft Bedrock is not installed or has no launch activity.";
-        status.setText(gameStatus + "\n\n" + NativePortBridge.getBuildInfo()\n                + "\n\n" + NativeEngineBridge.getStatus());
+        status.setText(gameStatus + "\n\n" + NativePortBridge.getBuildInfo()
+                + "\n\n" + NativeEngineBridge.getStatus());
         launchButton.setEnabled(installed);
     }
 
@@ -83,7 +84,13 @@ public final class MainActivity extends Activity {
         }
     }
 
-    @Override\n    protected void onDestroy() {\n        NativeEngineBridge.shutdown();\n        super.onDestroy();\n    }\n\n    private int dp(int value) {
+    @Override
+    protected void onDestroy() {
+        NativeEngineBridge.shutdown();
+        super.onDestroy();
+    }
+
+    private int dp(int value) {
         return Math.round(value * getResources().getDisplayMetrics().density);
     }
 }
