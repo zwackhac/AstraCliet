@@ -21,6 +21,7 @@ import java.io.InputStream;
 import java.util.List;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Locale;
 
 /**
  * Basic local ModPE script manager. Scripts run in Rhino's restricted scope;
@@ -94,14 +95,15 @@ public final class ScriptManagerActivity extends Activity {
         Uri uri = data.getData();
         if (uri == null) return;
         String name = queryDisplayName(uri);
-        if (name == null || !name.toLowerCase().endsWith(".js")) {
+        if (name == null || !name.toLowerCase(Locale.ROOT).endsWith(".js")) {
             appendLog("Import failed: choose a .js file.");
             return;
         }
         try {
-            InputStream input = getContentResolver().openInputStream(uri);
-            if (input == null) throw new IOException("Cannot open selected file");
-            repository.importScript(name, input);
+            try (InputStream input = getContentResolver().openInputStream(uri)) {
+                if (input == null) throw new IOException("Cannot open selected file");
+                repository.importScript(name, input);
+            }
             appendLog("Imported: " + name);
             refreshScripts();
         } catch (Exception error) {
