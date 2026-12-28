@@ -62,6 +62,7 @@ public final class ApkPatchInspector {
         boolean hasArm64 = false;
         boolean hasMinecraft = false;
         boolean hasFmod = false;
+        String minecraftLibrarySha256 = "unavailable";
         int entryCount = 0;
 
         try (ZipFile zip = new ZipFile(apk)) {
@@ -77,7 +78,10 @@ public final class ApkPatchInspector {
                     nativeLibraries.append(name).append(" (").append(entry.getSize()).append(" bytes)");
                     if (name.startsWith("lib/armeabi-v7a/")) hasArmv7 = true;
                     if (name.startsWith("lib/arm64-v8a/")) hasArm64 = true;
-                    if (name.endsWith("/libminecraftpe.so")) hasMinecraft = true;
+                    if (name.endsWith("/libminecraftpe.so")) {
+                        hasMinecraft = true;
+                        minecraftLibrarySha256 = hashEntry(zip, entry);
+                    }
                     if (name.endsWith("/libfmod.so") || name.endsWith("/libfmodL.so")) hasFmod = true;
                 }
             }
@@ -97,7 +101,8 @@ public final class ApkPatchInspector {
                 : String.valueOf(packageInfo.versionCode);
 
         NativePatchCompatibility.Result compatibility = NativePatchCompatibility.evaluate(
-                packageName, versionCode, hasArmv7, hasMinecraft);
+                packageName, versionCode, hasArmv7, hasMinecraft,
+                hasArmv7 ? "armeabi-v7a" : "", minecraftLibrarySha256, null);
 
         return "Offline APK inspection complete"
                 + "\nPackage: " + packageName
@@ -108,12 +113,24 @@ public final class ApkPatchInspector {
                 + "\nARMv7 libraries: " + hasArmv7
                 + "\nARM64 libraries: " + hasArm64
                 + "\nlibminecraftpe.so: " + hasMinecraft
+                + "\nlibminecraftpe.so SHA-256: " + minecraftLibrarySha256
                 + "\nFMOD library: " + hasFmod
                 + "\nNative libraries:\n" + (nativeLibraries.length() == 0 ? "none found" : nativeLibraries)
                 + "\nDevice ABIs: " + java.util.Arrays.toString(Build.SUPPORTED_ABIS)
+                + "\nProfile matched: " + compatibility.profileMatched
                 + "\nPatch compatibility: " + (compatibility.allowed ? "approved" : "BLOCKED")
                 + "\nCompatibility reason: " + compatibility.reason
                 + "\nPatch status: not patched; this is metadata and library inventory only.";
+    }
+
+    private static String hashEntry(ZipFile zip, ZipEntry entry) throws Exception {
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        try (InputStream input = zip.getInputStream(entry)) {
+            byte[] buffer = new byte[32 * 1024];
+            int count;
+            while ((count = input.read(buffer)) != -1) digest.update(buffer, 0, count);
+        }
+        return hex(digest.digest());
     }
 
     private static String hex(byte[] bytes) {
