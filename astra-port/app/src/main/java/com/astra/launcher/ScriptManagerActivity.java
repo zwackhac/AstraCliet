@@ -11,6 +11,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import com.astra.launcher.compat.legacy.script.ModPeApi;
+import com.astra.launcher.compat.legacy.script.ModPeScriptSession;
 import com.astra.launcher.compat.legacy.script.RhinoScriptRuntime;
 import com.astra.launcher.compat.legacy.script.ScriptDescriptor;
 import com.astra.launcher.compat.legacy.script.ScriptRepository;
