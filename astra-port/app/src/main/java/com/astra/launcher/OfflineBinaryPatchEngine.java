@@ -79,35 +79,19 @@ public final class OfflineBinaryPatchEngine {
             }
 
             copy(source, backup);
-            try (FileInputStream input = new FileInputStream(source);
-                 FileOutputStream stream = new FileOutputStream(temp)) {
-                byte[] buffer = new byte[32 * 1024];
-                long position = 0;
-                int patchIndex = 0;
-                int count;
-                while ((count = input.read(buffer)) != -1) {
-                    int cursor = 0;
-                    while (patchIndex < ordered.size()) {
-                        Patch patch = ordered.get(patchIndex);
-                        long patchEnd = patch.offset + patch.expected.length;
-                        long chunkEnd = position + count;
-                        if (patch.offset >= chunkEnd) break;
-                        if (patchEnd > chunkEnd) {
-                            return cleanupFailure(temp, backup, "Patch crosses an internal read boundary; retry with aligned patch range");
-                        }
-                        int local = (int) (patch.offset - position);
-                        for (int i = 0; i < patch.expected.length; i++) {
-                            if (buffer[local + i] != patch.expected[i]) {
-                                return cleanupFailure(temp, backup, "Expected bytes mismatch at offset " + patch.offset);
-                            }
-                        }
-                        System.arraycopy(patch.replacement, 0, buffer, local, patch.replacement.length);
-                        patchIndex++;
+            copy(source, temp);
+            try (java.io.RandomAccessFile patched = new java.io.RandomAccessFile(temp, "rw")) {
+                for (Patch patch : ordered) {
+                    byte[] actualBytes = new byte[patch.expected.length];
+                    patched.seek(patch.offset);
+                    patched.readFully(actualBytes);
+                    if (!java.util.Arrays.equals(actualBytes, patch.expected)) {
+                        return cleanupFailure(temp, backup, "Expected bytes mismatch at offset " + patch.offset);
                     }
-                    stream.write(buffer, cursor, count - cursor);
-                    position += count;
+                    patched.seek(patch.offset);
+                    patched.write(patch.replacement);
                 }
-                if (patchIndex != ordered.size()) return cleanupFailure(temp, backup, "Not all patches were applied");
+                patched.getFD().sync();
             }
             if (output.exists() && !output.delete()) return cleanupFailure(temp, backup, "Cannot replace existing output file");
             if (!temp.renameTo(output)) return cleanupFailure(temp, backup, "Cannot finalize patched output");
