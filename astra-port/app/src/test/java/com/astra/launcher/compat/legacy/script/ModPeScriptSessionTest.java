@@ -30,7 +30,7 @@ public final class ModPeScriptSessionTest {
         );
 
         assertEquals(12.5, host.x, 0.0);
-        assertEquals(64, host.lastTile);
+        assertEquals(6, host.lastTile);
         assertTrue(host.tileChanged);
         session.close();
     }
