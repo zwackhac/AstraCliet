@@ -72,6 +72,22 @@ public final class ModPeEventDispatcherTest {
     }
 
     @Test
+    public void rejectsLongValuesOutsideJavaScriptSafeIntegerRange() {
+        long[] invalid = {9_007_199_254_740_992L, -9_007_199_254_740_992L,
+                Long.MAX_VALUE, Long.MIN_VALUE};
+        for (long value : invalid) {
+            try {
+                new ModPeEvent("procCmd", value);
+                fail("Unsafe JavaScript integer must be rejected: " + value);
+            } catch (IllegalArgumentException expected) {
+                assertTrue(expected.getMessage().contains("Event arguments"));
+            }
+        }
+        new ModPeEvent("procCmd", 9_007_199_254_740_991L);
+        new ModPeEvent("procCmd", -9_007_199_254_740_991L);
+    }
+
+    @Test
     public void dispatchesValidatedEventToLoadedScripts() {
         ModPeScriptSource source = new ModPeScriptSource() {
             @Override public List<ScriptDescriptor> listScripts() {
