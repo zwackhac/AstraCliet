@@ -57,9 +57,17 @@ public final class PackRepository {
     }
 
     public PackRepository(Context context) throws IOException {
-        directory = new File(context.getApplicationContext().getFilesDir(), "bedrock-pack-library");
+        this(new File(context.getApplicationContext().getFilesDir(), "bedrock-pack-library"));
+    }
+
+    // Package-private constructor keeps archive import testable without an Android runtime.
+    PackRepository(File directory) throws IOException {
+        this.directory = directory;
         if (!directory.exists() && !directory.mkdirs()) {
             throw new IOException("Cannot create pack library");
+        }
+        if (!directory.isDirectory()) {
+            throw new IOException("Pack library path is not a directory");
         }
     }
 
