@@ -10,6 +10,7 @@ import org.mozilla.javascript.ScriptableObject;
  * A real game adapter must be supplied by a separately verified integration.
  */
 public final class ModPeApi {
+    private static final int MAX_CLIENT_MESSAGE_CHARS = 16 * 1024;
     public interface Host {
         void clientMessage(String message);
         double getPlayerX();
@@ -70,17 +71,24 @@ public final class ModPeApi {
                            Object[] args) {
             switch (name) {
                 case "clientMessage":
-                    requireArgs(args, 1);
-                    host.clientMessage(Context.toString(args[0]));
+                    requireExactArgs(args, 1, "clientMessage");
+                    String message = Context.toString(args[0]);
+                    if (message.length() > MAX_CLIENT_MESSAGE_CHARS) {
+                        throw Context.reportRuntimeError("clientMessage exceeds 16 KiB");
+                    }
+                    host.clientMessage(message);
                     return Context.getUndefinedValue();
                 case "getPlayerX":
+                    requireExactArgs(args, 0, "getPlayerX");
                     return host.getPlayerX();
                 case "getPlayerY":
+                    requireExactArgs(args, 0, "getPlayerY");
                     return host.getPlayerY();
                 case "getPlayerZ":
+                    requireExactArgs(args, 0, "getPlayerZ");
                     return host.getPlayerZ();
                 case "getTile":
-                    requireArgs(args, 3);
+                    requireExactArgs(args, 3, "getTile");
                     return host.getTile(integer(args[0]), integer(args[1]), integer(args[2]));
                 case "setTile":
                     if (args.length < 4 || args.length > 5) {
@@ -104,9 +112,10 @@ public final class ModPeApi {
             return (int) number;
         }
 
-        private static void requireArgs(Object[] args, int count) {
-            if (args.length < count) {
-                throw Context.reportRuntimeError("Not enough arguments");
+        private static void requireExactArgs(Object[] args, int count, String function) {
+            if (args.length != count) {
+                throw Context.reportRuntimeError(
+                        function + " expects exactly " + count + " argument(s)");
             }
         }
     }
