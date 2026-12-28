@@ -8,6 +8,8 @@ package com.astra.launcher.compat.legacy.script;
 public final class ModPeEvent {
     private static final int MAX_ARGUMENTS = 8;
     private static final int MAX_STRING_ARGUMENT_CHARS = 16 * 1024;
+    // JavaScript Number cannot exactly represent integers beyond 2^53 - 1.
+    private static final long MAX_SAFE_INTEGER = 9_007_199_254_740_991L;
 
     private final String callback;
     private final Object[] arguments;
@@ -39,8 +41,11 @@ public final class ModPeEvent {
     private static boolean isSafeScalar(Object value) {
         if (value == null || value instanceof Boolean) return true;
         if (value instanceof String) return ((String) value).length() <= MAX_STRING_ARGUMENT_CHARS;
-        if (value instanceof Byte || value instanceof Short
-                || value instanceof Integer || value instanceof Long) return true;
+        if (value instanceof Byte || value instanceof Short || value instanceof Integer) return true;
+        if (value instanceof Long) {
+            long number = (Long) value;
+            return number >= -MAX_SAFE_INTEGER && number <= MAX_SAFE_INTEGER;
+        }
         if (value instanceof Float) return !Float.isNaN((Float) value)
                 && !Float.isInfinite((Float) value);
         if (value instanceof Double) return !Double.isNaN((Double) value)
