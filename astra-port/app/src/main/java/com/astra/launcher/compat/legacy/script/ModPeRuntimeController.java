@@ -11,12 +11,12 @@ import java.util.List;
  * adapter before any script can affect Minecraft.
  */
 public final class ModPeRuntimeController {
-    private final ScriptRepository repository;
+    private final ModPeScriptSource repository;
     private final ModPeScriptManager manager;
     private boolean started;
     private boolean closed;
 
-    public ModPeRuntimeController(ScriptRepository repository, ModPeApi.Host host) {
+    public ModPeRuntimeController(ModPeScriptSource repository, ModPeApi.Host host) {
         if (repository == null) throw new IllegalArgumentException("Repository is required");
         this.repository = repository;
         this.manager = new ModPeScriptManager(host);
