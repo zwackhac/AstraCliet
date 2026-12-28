@@ -33,6 +33,22 @@ public class NativePatchCompatibilityTest {
         NativePatchCompatibility.Result result =
                 NativePatchCompatibility.evaluate("com.mojang.minecraftpe", "2671", true, true);
         assertFalse(result.allowed);
-        assertTrue(result.reason.contains("not verified"));
+        assertTrue(result.reason.contains("No reviewed native profile"));
+        assertFalse(result.profileMatched);
+    }
+
+    @Test
+    public void profileMatchStillDoesNotEnableUnimplementedRuntimePatching() {
+        String hash = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+        NativePatchProfile profile = new NativePatchProfile(
+                "com.mojang.minecraftpe", "2671", "armeabi-v7a", hash,
+                java.util.Collections.singletonMap("JNI_OnLoad", "reviewed-fingerprint"), true);
+        NativePatchCompatibility.Result result = NativePatchCompatibility.evaluate(
+                "com.mojang.minecraftpe", "2671", true, true,
+                "armeabi-v7a", hash, profile);
+
+        assertFalse(result.allowed);
+        assertTrue(result.profileMatched);
+        assertTrue(result.reason.contains("runtime patching remains disabled"));
     }
 }
