@@ -96,7 +96,7 @@ public final class ApkPatchInspector {
                 : Build.VERSION.SDK_INT >= 28 ? String.valueOf(packageInfo.getLongVersionCode())
                 : String.valueOf(packageInfo.versionCode);
 
-        return "Offline APK inspection complete"
+        NativePatchCompatibility.Result compatibility = NativePatchCompatibility.evaluate(\n                packageName, versionCode, hasArmv7, hasMinecraft);\n\n        return "Offline APK inspection complete"
                 + "\\nPackage: " + packageName
                 + "\\nVersion: " + versionName
                 + "\\nVersion code: " + versionCode
@@ -108,7 +108,7 @@ public final class ApkPatchInspector {
                 + "\\nFMOD library: " + hasFmod
                 + "\\nNative libraries:\\n" + (nativeLibraries.length() == 0 ? "none found" : nativeLibraries)
                 + "\\nDevice ABIs: " + java.util.Arrays.toString(Build.SUPPORTED_ABIS)
-                + "\\nPatch status: not patched; this is metadata and library inventory only.";
+                + "\\nPatch compatibility: " + (compatibility.allowed ? "approved" : "BLOCKED")\n                + "\\nCompatibility reason: " + compatibility.reason\n                + "\\nPatch status: not patched; this is metadata and library inventory only.";
     }
 
     private static String hex(byte[] bytes) {
