@@ -93,6 +93,59 @@ public final class PackRepositoryImportTest {
         assertTrue(repository.list().isEmpty());
     }
 
+    @Test
+    public void importsMcaddonAndCountsMultipleManifests() throws Exception {
+        PackRepository repository = new PackRepository(new File(temporaryFolder.getRoot(), "addons"));
+        String first = manifest("Behavior Pack", "data");
+        String second = manifest("Resource Pack", "resources");
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (ZipOutputStream zip = new ZipOutputStream(bytes)) {
+            zip.putNextEntry(new ZipEntry("Behavior/manifest.json"));
+            zip.write(first.getBytes(StandardCharsets.UTF_8));
+            zip.closeEntry();
+            zip.putNextEntry(new ZipEntry("Resources/manifest.json"));
+            zip.write(second.getBytes(StandardCharsets.UTF_8));
+            zip.closeEntry();
+        }
+
+        PackRepository.PackInfo info = repository.importArchive(
+                "combined.mcaddon", new ByteArrayInputStream(bytes.toByteArray()));
+
+        assertEquals(2, info.manifestCount);
+        assertTrue(info.type.contains("2 manifests"));
+    }
+
+    @Test
+    public void rejectsArchiveWithTraversalEntry() throws Exception {
+        PackRepository repository = new PackRepository(new File(temporaryFolder.getRoot(), "unsafe"));
+        try {
+            repository.importArchive("../escape.mcpack",
+                    zipWithEntry("manifest.json", manifest("Unsafe", "resources")));
+            fail("Unsafe archive filename must be rejected");
+        } catch (IOException expected) {
+            assertTrue(expected.getMessage().contains("filename"));
+        }
+        try {
+            repository.importArchive("unsafe.mcpack",
+                    zipWithEntry("../manifest.json", manifest("Unsafe", "resources")));
+            fail("Traversal entry must be rejected");
+        } catch (IOException expected) {
+            assertTrue(expected.getMessage().contains("Unsafe archive entry path"));
+        }
+        assertTrue(repository.list().isEmpty());
+    }
+
+    private static String manifest(String name, String moduleType) {
+        return "{\\"format_version\\":2,\\"header\\":{"
+                + "\\"name\\":\\"" + name + "\\","
+                + "\\"description\\":\\"integration test\\","
+                + "\\"uuid\\":\\"11111111-1111-4111-8111-111111111111\\","
+                + "\\"version\\":[1,0,0]},"
+                + "\\"modules\\":[{\\"type\\":\\"" + moduleType + "\\","
+                + "\\"uuid\\":\\"22222222-2222-4222-8222-222222222222\\","
+                + "\\"version\\":[1,0,0]}]}";
+    }
+
     private static ByteArrayInputStream archive(String name, String moduleType) throws Exception {
         String manifest = "{\"format_version\":2,\"header\":{"
                 + "\"name\":\"" + name + "\","
