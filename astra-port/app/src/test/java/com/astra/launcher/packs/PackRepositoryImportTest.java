@@ -8,6 +8,7 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.zip.ZipEntry;
@@ -67,9 +68,24 @@ public final class PackRepositoryImportTest {
     @Test
     public void rejectsOversizedArchiveBeforeInspectingIt() throws Exception {
         PackRepository repository = new PackRepository(new File(temporaryFolder.getRoot(), "packs"));
-        byte[] oversized = new byte[PackRepository.MAX_ARCHIVE_BYTES + 1];
+        InputStream oversized = new InputStream() {
+            private long remaining = (long) PackRepository.MAX_ARCHIVE_BYTES + 1;
+
+            @Override public int read() {
+                if (remaining-- <= 0) return -1;
+                return 0;
+            }
+
+            @Override public int read(byte[] buffer, int offset, int length) {
+                if (remaining <= 0) return -1;
+                int count = (int) Math.min(remaining, length);
+                java.util.Arrays.fill(buffer, offset, offset + count, (byte) 0);
+                remaining -= count;
+                return count;
+            }
+        };
         try {
-            repository.importArchive("large.mcpack", new ByteArrayInputStream(oversized));
+            repository.importArchive("large.mcpack", oversized);
             fail("Expected oversized archive to be rejected");
         } catch (IOException expected) {
             assertTrue(expected.getMessage().contains("64 MiB"));
