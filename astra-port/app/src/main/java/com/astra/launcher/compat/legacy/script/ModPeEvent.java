@@ -8,6 +8,7 @@ package com.astra.launcher.compat.legacy.script;
 public final class ModPeEvent {
     private static final int MAX_ARGUMENTS = 8;
     private static final int MAX_STRING_ARGUMENT_CHARS = 16 * 1024;
+    private static final int MAX_TOTAL_STRING_CHARS = 32 * 1024;
     // JavaScript Number cannot exactly represent integers beyond 2^53 - 1.
     private static final long MAX_SAFE_INTEGER = 9_007_199_254_740_991L;
 
@@ -22,7 +23,14 @@ public final class ModPeEvent {
         }
         this.callback = callback;
         this.arguments = supplied.clone();
+        int totalStringChars = 0;
         for (Object argument : this.arguments) {
+            if (argument instanceof String) {
+                totalStringChars += ((String) argument).length();
+                if (totalStringChars > MAX_TOTAL_STRING_CHARS) {
+                    throw new IllegalArgumentException("Event string payload is too large");
+                }
+            }
             if (!isSafeScalar(argument)) {
                 throw new IllegalArgumentException(
                         "Event arguments must be null, String, Boolean, or primitive numeric wrappers");
