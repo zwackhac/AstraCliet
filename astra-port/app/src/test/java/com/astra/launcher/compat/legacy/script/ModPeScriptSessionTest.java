@@ -107,6 +107,51 @@ public final class ModPeScriptSessionTest {
         }
     }
 
+    @Test
+    public void rejectsInvalidSetTileArgumentCount() {
+        ModPeScriptSession session = new ModPeScriptSession("set-tile-arity.js", new RecordingHost());
+        try {
+            session.load("setTile(1, 2, 3);");
+            fail("setTile must require four or five arguments");
+        } catch (RuntimeException expected) {
+            assertTrue(expected.getMessage().contains("setTile expects 4 or 5 arguments"));
+        } finally {
+            session.close();
+        }
+    }
+
+    @Test
+    public void rejectsNonFiniteAndOutOfRangeBlockValues() {
+        String[] invalidCalls = {
+                "getTile(NaN, 2, 3);",
+                "getTile(Infinity, 2, 3);",
+                "setTile(1, 2, 3, 2147483648);"
+        };
+        for (String source : invalidCalls) {
+            ModPeScriptSession session = new ModPeScriptSession("invalid-number.js", new RecordingHost());
+            try {
+                session.load(source);
+                fail("Invalid numeric API arguments must be rejected: " + source);
+            } catch (RuntimeException expected) {
+                assertTrue(expected.getMessage().contains("finite 32-bit integer"));
+            } finally {
+                session.close();
+            }
+        }
+    }
+
+    @Test
+    public void closedSessionCannotBeLoadedAgain() {
+        ModPeScriptSession session = new ModPeScriptSession("closed-session.js", new RecordingHost());
+        session.close();
+        try {
+            session.load("function newLevel() {}");
+            fail("A closed session must not be reusable");
+        } catch (IllegalStateException expected) {
+            assertEquals("Session is closed", expected.getMessage());
+        }
+    }
+
     private static final class RecordingHost implements ModPeApi.Host {
         String lastMessage;
         double x = 12.5;
