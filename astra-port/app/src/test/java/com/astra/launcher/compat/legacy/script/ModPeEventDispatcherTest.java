@@ -111,6 +111,41 @@ public final class ModPeEventDispatcherTest {
         runtime.stop();
     }
 
+    @Test
+    public void dispatcherDoesNotInvokeScriptsBeforeStartOrAfterStop() {
+        ModPeScriptSource source = new ModPeScriptSource() {
+            @Override public List<ScriptDescriptor> listScripts() {
+                return Arrays.asList(new ScriptDescriptor("event.js", new File("event.js"), true));
+            }
+            @Override public String readSource(String id) throws IOException {
+                return "function modTick(){clientMessage('tick');}";
+            }
+        };
+        RecordingHost host = new RecordingHost();
+        ModPeRuntimeController runtime = new ModPeRuntimeController(source, host);
+        ModPeEventDispatcher dispatcher = new ModPeEventDispatcher(runtime);
+
+        ModPeScriptManager.DispatchReport beforeStart =
+                dispatcher.dispatch(new ModPeEvent("modTick"));
+        assertEquals(0, beforeStart.invoked);
+        assertEquals(0, beforeStart.failed);
+        assertNull(host.message);
+
+        runtime.startEnabledScripts();
+        ModPeScriptManager.DispatchReport active =
+                dispatcher.dispatch(new ModPeEvent("modTick"));
+        assertEquals(1, active.invoked);
+        assertEquals("tick", host.message);
+
+        runtime.stop();
+        host.message = null;
+        ModPeScriptManager.DispatchReport afterStop =
+                dispatcher.dispatch(new ModPeEvent("modTick"));
+        assertEquals(0, afterStop.invoked);
+        assertEquals(0, afterStop.failed);
+        assertNull(host.message);
+    }
+
     private static final class RecordingHost implements ModPeApi.Host {
         String message;
         @Override public void clientMessage(String value) { message = value; }
