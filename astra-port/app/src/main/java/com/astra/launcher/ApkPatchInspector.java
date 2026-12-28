@@ -1,6 +1,7 @@
 package com.astra.launcher;
 
 import android.content.Context;
+import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.net.Uri;
@@ -22,6 +23,39 @@ public final class ApkPatchInspector {
     private static final int ELF_HEADER_BYTES = 64;
 
     private ApkPatchInspector() { }
+
+    /** Read-only inspection of the installed package's base APK. Android may deny direct access. */
+    public static String inspectInstalled(Context context, String packageName) {
+        try {
+            ApplicationInfo info = context.getPackageManager().getApplicationInfo(packageName, 0);
+            if (info.sourceDir == null) {
+                return "Installed package found, but Android did not expose its base APK path.";
+            }
+            File apk = new File(info.sourceDir);
+            if (!apk.isFile() || !apk.canRead()) {
+                return "Installed MCBE was found, but Android denied read access to its APK. "
+                        + "Use the offline APK picker if you can access an APK copy.";
+            }
+            if (apk.length() > MAX_APK_BYTES) {
+                return "Installed APK exceeds the 512 MiB inspection limit.";
+            }
+            return inspectArchive(context, apk, hashFile(apk));
+        } catch (Exception exception) {
+            return "Installed MCBE inspection failed: " + exception.getClass().getSimpleName()
+                    + " — " + safe(exception.getMessage())
+                    + "\nAndroid may restrict access to another app's private install location.";
+        }
+    }
+
+    private static String hashFile(File file) throws Exception {
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        try (InputStream input = new java.io.FileInputStream(file)) {
+            byte[] buffer = new byte[32 * 1024];
+            int count;
+            while ((count = input.read(buffer)) != -1) digest.update(buffer, 0, count);
+        }
+        return hex(digest.digest());
+    }
 
     public static String inspect(Context context, Uri uri) {
         File temp = new File(context.getCacheDir(), "astra-apk-inspect-" + System.nanoTime() + ".apk");
