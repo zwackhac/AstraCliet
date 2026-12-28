@@ -7,6 +7,7 @@ package com.astra.launcher.compat.legacy.script;
  */
 public final class ModPeEvent {
     private static final int MAX_ARGUMENTS = 8;
+    private static final int MAX_STRING_ARGUMENT_CHARS = 16 * 1024;
 
     private final String callback;
     private final Object[] arguments;
@@ -36,7 +37,8 @@ public final class ModPeEvent {
     }
 
     private static boolean isSafeScalar(Object value) {
-        if (value == null || value instanceof String || value instanceof Boolean) return true;
+        if (value == null || value instanceof Boolean) return true;
+        if (value instanceof String) return ((String) value).length() <= MAX_STRING_ARGUMENT_CHARS;
         if (value instanceof Byte || value instanceof Short
                 || value instanceof Integer || value instanceof Long) return true;
         if (value instanceof Float) return !Float.isNaN((Float) value)
