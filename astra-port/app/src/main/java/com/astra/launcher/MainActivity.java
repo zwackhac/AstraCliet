@@ -53,6 +53,11 @@ public final class MainActivity extends Activity {
         inspectInstalledButton.setOnClickListener(view -> inspectInstalledMinecraft());
         root.addView(inspectInstalledButton, buttonParams);
 
+        Button inspectSoButton = new Button(this);
+        inspectSoButton.setText("Inspect libminecraftpe.so");
+        inspectSoButton.setOnClickListener(view -> chooseNativeLibraryForInspection());
+        root.addView(inspectSoButton, buttonParams);
+
         Button inspectApkButton = new Button(this);
         inspectApkButton.setText("Inspect MCPE APK (offline)");
         inspectApkButton.setOnClickListener(view -> chooseApkForInspection());
@@ -95,6 +100,13 @@ public final class MainActivity extends Activity {
         }, "astra-installed-mcbe-inspector").start();
     }
 
+    private void chooseNativeLibraryForInspection() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*");
+        startActivityForResult(intent, 7102);
+    }
+
     private void chooseApkForInspection() {
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
@@ -105,11 +117,15 @@ public final class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == 7101 && resultCode == RESULT_OK && data != null && data.getData() != null) {
-            status.setText("Inspecting APK offline…");
-            android.net.Uri apkUri = data.getData();
+        if ((requestCode == 7101 || requestCode == 7102)
+                && resultCode == RESULT_OK && data != null && data.getData() != null) {
+            boolean nativeLibrary = requestCode == 7102;
+            status.setText(nativeLibrary ? "Inspecting native library offline…" : "Inspecting APK offline…");
+            android.net.Uri selectedUri = data.getData();
             new Thread(() -> {
-                String report = ApkPatchInspector.inspect(this, apkUri);
+                String report = nativeLibrary
+                        ? ApkPatchInspector.inspectNativeLibrary(this, selectedUri)
+                        : ApkPatchInspector.inspect(this, selectedUri);
                 runOnUiThread(() -> {
                     if (!isFinishing() && !isDestroyed()) status.setText(report);
                 });
