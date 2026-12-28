@@ -136,9 +136,56 @@ public final class ModPeEventSourceControllerTest {
         }
     }
 
+    @Test
+    public void stopCanJoinCallbackThreadWithoutControllerLockDeadlock() {
+        JoiningStopEventSource source = new JoiningStopEventSource();
+        ModPeEventSourceController controller = new ModPeEventSourceController(
+                source, bridge(new RecordingHost()));
+        controller.start();
+
+        controller.stop();
+
+        assertTrue(source.callbackFinished);
+        assertEquals(Arrays.asList("stop callback completed"),
+                controller.getSourceErrors());
+    }
+
     private static ModPeRuntimeEventBridge bridge(RecordingHost host) {
         return new ModPeRuntimeEventBridge(new ModPeRuntimeController(
                 new ScriptSource(), host));
+    }
+
+    private static final class JoiningStopEventSource implements ModPeEventSource {
+        private Listener listener;
+        private boolean running;
+        volatile boolean callbackFinished;
+
+        @Override public void start(Listener listener) {
+            this.listener = listener;
+            running = true;
+        }
+
+        @Override public void stop() {
+            running = false;
+            Thread callback = new Thread(new Runnable() {
+                @Override public void run() {
+                    listener.onError("stop callback completed");
+                    callbackFinished = true;
+                }
+            });
+            callback.start();
+            try {
+                callback.join(1000L);
+            } catch (InterruptedException error) {
+                Thread.currentThread().interrupt();
+                throw new RuntimeException(error);
+            }
+            if (callback.isAlive()) {
+                throw new IllegalStateException("Callback thread was blocked during stop");
+            }
+        }
+
+        @Override public boolean isRunning() { return running; }
     }
 
     private static final class FakeEventSource implements ModPeEventSource {
