@@ -91,7 +91,14 @@ public final class MainActivity extends Activity {
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == 7101 && resultCode == RESULT_OK && data != null && data.getData() != null) {
-            status.setText(ApkPatchInspector.inspect(this, data.getData()));
+            status.setText("Inspecting APK offline…");
+            android.net.Uri apkUri = data.getData();
+            new Thread(() -> {
+                String report = ApkPatchInspector.inspect(this, apkUri);
+                runOnUiThread(() -> {
+                    if (!isFinishing() && !isDestroyed()) status.setText(report);
+                });
+            }, "astra-apk-inspector").start();
         }
     }
 
