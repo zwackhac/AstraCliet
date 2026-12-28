@@ -39,9 +39,17 @@ queue ownership only; it does not provide live in-game callbacks.
 
 ## Native/game event source contract
 
-`ModPeEventSource` now defines the boundary expected of a future verified
-adapter. It provides a listener for immutable `ModPeEvent` values, an error
-callback, and explicit start/stop/running lifecycle methods.
+`ModPeEventSource` defines the boundary expected of a future verified
+adapter. `ModPeEventSourceController` coordinates that source with the runtime
+bridge: it starts the script runtime before event observation, queues events,
+records source errors, and shuts down the source before closing script sessions.
+If source startup fails, it stops the bridge so the runtime is not left half-live.
+
+The controller is covered by JVM tests using a fake event source. These tests
+validate lifecycle and queue wiring only; they do not simulate or prove a real
+Minecraft integration. The source interface provides a listener for immutable
+`ModPeEvent` values, an error callback, and explicit start/stop/running lifecycle
+methods.
 
 The contract requires an adapter to:
 - Roll back partial registration if startup fails.
