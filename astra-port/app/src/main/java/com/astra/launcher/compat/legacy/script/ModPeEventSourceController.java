@@ -11,7 +11,7 @@ import java.util.List;
 public final class ModPeEventSourceController {
     private final ModPeEventSource source;
     private final ModPeRuntimeEventBridge bridge;
-    private final List<String> sourceErrors = new ArrayList<>();
+    private final List<String> sourceErrors = Collections.synchronizedList(new ArrayList<String>());
     private boolean started;
     private boolean stopped;
 
@@ -45,10 +45,8 @@ public final class ModPeEventSourceController {
                 }
 
                 @Override public void onError(String message) {
-                    synchronized (ModPeEventSourceController.this) {
-                        sourceErrors.add(message == null || message.trim().isEmpty()
-                                ? "Unknown event source error" : message);
-                    }
+                    sourceErrors.add(message == null || message.trim().isEmpty()
+                            ? "Unknown event source error" : message);
                 }
             });
             if (!source.isRunning()) {
@@ -91,8 +89,10 @@ public final class ModPeEventSourceController {
         return bridge.stop();
     }
 
-    public synchronized List<String> getSourceErrors() {
-        return Collections.unmodifiableList(new ArrayList<>(sourceErrors));
+    public List<String> getSourceErrors() {
+        synchronized (sourceErrors) {
+            return Collections.unmodifiableList(new ArrayList<>(sourceErrors));
+        }
     }
 
     public synchronized boolean isStarted() {
