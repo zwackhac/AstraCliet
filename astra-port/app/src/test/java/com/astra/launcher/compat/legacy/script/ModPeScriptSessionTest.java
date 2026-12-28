@@ -70,6 +70,42 @@ public final class ModPeScriptSessionTest {
         session.close();
     }
 
+
+    @Test
+    public void callbackFailureDoesNotDestroySession() {
+        RecordingHost host = new RecordingHost();
+        ModPeScriptSession session = new ModPeScriptSession("callback-error.js", host);
+        session.load(
+                "function newLevel() { throw new Error('startup failed'); }" +
+                "function modTick() { clientMessage('still alive'); }"
+        );
+
+        try {
+            session.dispatch("newLevel");
+            fail("Callback exception should be reported to the caller");
+        } catch (RuntimeException expected) {
+            assertTrue(expected.getMessage().contains("startup failed"));
+        }
+
+        assertTrue(session.dispatch("modTick"));
+        assertEquals("still alive", host.lastMessage);
+        session.close();
+    }
+
+    @Test
+    public void rejectsNonTerminatingCallbackWithinExecutionBudget() {
+        ModPeScriptSession session = new ModPeScriptSession("callback-limit.js", new RecordingHost());
+        session.load("function modTick() { while (true) {} }");
+        try {
+            session.dispatch("modTick");
+            fail("Non-terminating callbacks must hit the execution limit");
+        } catch (RuntimeException expected) {
+            assertTrue(expected.getMessage().contains("limit exceeded"));
+        } finally {
+            session.close();
+        }
+    }
+
     private static final class RecordingHost implements ModPeApi.Host {
         String lastMessage;
         double x = 12.5;
