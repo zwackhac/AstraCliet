@@ -2,7 +2,6 @@ package com.astra.launcher;
 
 import android.app.Activity;
 import android.content.Intent;
-import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.widget.Button;
@@ -17,7 +16,6 @@ public final class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setGravity(Gravity.CENTER);
@@ -33,18 +31,28 @@ public final class MainActivity extends Activity {
         status = new TextView(this);
         status.setTextSize(15);
         status.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams statusParams =
-                new LinearLayout.LayoutParams(-1, -2);
-        statusParams.topMargin = dp(20);
+        LinearLayout.LayoutParams statusParams = new LinearLayout.LayoutParams(-1, -2);
+        statusParams.topMargin = dp(16);
         root.addView(status, statusParams);
 
         launchButton = new Button(this);
         launchButton.setText("Launch Minecraft");
         launchButton.setOnClickListener(view -> launchMinecraft());
-        LinearLayout.LayoutParams buttonParams =
-                new LinearLayout.LayoutParams(-1, -2);
-        buttonParams.topMargin = dp(24);
+        LinearLayout.LayoutParams buttonParams = new LinearLayout.LayoutParams(-1, -2);
+        buttonParams.topMargin = dp(16);
         root.addView(launchButton, buttonParams);
+
+        Button scriptsButton = new Button(this);
+        scriptsButton.setText("ModPE Script Manager");
+        scriptsButton.setOnClickListener(view ->
+                startActivity(new Intent(this, ScriptManagerActivity.class)));
+        root.addView(scriptsButton, buttonParams);
+
+        Button packsButton = new Button(this);
+        packsButton.setText("Resource / Behavior Packs");
+        packsButton.setOnClickListener(view ->
+                startActivity(new Intent(this, PackManagerActivity.class)));
+        root.addView(packsButton, buttonParams);
 
         setContentView(root);
         refreshInstallState();
@@ -57,21 +65,18 @@ public final class MainActivity extends Activity {
     }
 
     private void refreshInstallState() {
-        Intent launchIntent = getPackageManager()
-                .getLaunchIntentForPackage(MINECRAFT_PACKAGE);
-        boolean installed = launchIntent != null;
-        status.setText(installed
-                ? "Minecraft Bedrock detected."
-                : "Minecraft Bedrock is not installed or has no launch activity.");
+        boolean installed = getPackageManager().getLaunchIntentForPackage(MINECRAFT_PACKAGE) != null;
+        String gameStatus = installed ? "Minecraft Bedrock detected." 
+                : "Minecraft Bedrock is not installed or has no launch activity.";
+        status.setText(gameStatus + "\n\n" + NativePortBridge.getBuildInfo());
         launchButton.setEnabled(installed);
     }
 
     private void launchMinecraft() {
-        Intent launchIntent = getPackageManager()
-                .getLaunchIntentForPackage(MINECRAFT_PACKAGE);
-        if (launchIntent != null) {
-            launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            startActivity(launchIntent);
+        Intent intent = getPackageManager().getLaunchIntentForPackage(MINECRAFT_PACKAGE);
+        if (intent != null) {
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(intent);
         } else {
             refreshInstallState();
         }
