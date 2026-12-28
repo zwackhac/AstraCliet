@@ -12,7 +12,6 @@ import android.widget.TextView;
 
 import com.astra.launcher.compat.legacy.script.ModPeApi;
 import com.astra.launcher.compat.legacy.script.ModPeScriptSession;
-import com.astra.launcher.compat.legacy.script.RhinoScriptRuntime;
 import com.astra.launcher.compat.legacy.script.ScriptDescriptor;
 import com.astra.launcher.compat.legacy.script.ScriptRepository;
 
@@ -157,9 +156,17 @@ public final class ScriptManagerActivity extends Activity {
         row.setPadding(0, dp(8), 0, dp(8));
 
         TextView name = new TextView(this);
-        name.setText(script.displayName + " · " + (script.sizeBytes / 1024) + " KB");
+        String sizeLabel = script.sizeBytes < 1024
+                ? script.sizeBytes + " B"
+                : String.format(Locale.ROOT, "%.1f KB", script.sizeBytes / 1024.0);
+        name.setText(script.displayName + " · " + sizeLabel);
         name.setTextSize(16);
         row.addView(name);
+
+        TextView status = new TextView(this);
+        status.setText(script.enabled ? "Enabled" : "Disabled");
+        status.setTextSize(12);
+        row.addView(status);
 
         LinearLayout actions = new LinearLayout(this);
         actions.setOrientation(LinearLayout.HORIZONTAL);
