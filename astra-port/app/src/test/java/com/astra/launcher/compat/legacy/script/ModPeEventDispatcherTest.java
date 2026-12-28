@@ -72,6 +72,17 @@ public final class ModPeEventDispatcherTest {
     }
 
     @Test
+    public void rejectsExcessiveCombinedStringPayload() {
+        String part = new String(new char[12 * 1024]).replace('\\0', 'x');
+        try {
+            new ModPeEvent("chatHook", part, part, part);
+            fail("Combined event string payload above 32 KiB must be rejected");
+        } catch (IllegalArgumentException expected) {
+            assertTrue(expected.getMessage().contains("payload"));
+        }
+    }
+
+    @Test
     public void rejectsLongValuesOutsideJavaScriptSafeIntegerRange() {
         long[] invalid = {9_007_199_254_740_992L, -9_007_199_254_740_992L,
                 Long.MAX_VALUE, Long.MIN_VALUE};
