@@ -13,6 +13,7 @@ import android.widget.TextView;
 
 import com.astra.launcher.compat.legacy.script.ModPeApi;
 import com.astra.launcher.compat.legacy.script.ModPeRuntimeController;
+import com.astra.launcher.compat.legacy.script.ModPeRuntimeEventBridge;
 import com.astra.launcher.compat.legacy.script.ScriptDescriptor;
 import com.astra.launcher.compat.legacy.script.ScriptRepository;
 
@@ -38,7 +39,7 @@ public final class ScriptManagerActivity extends Activity {
     private Button stopAllButton;
     private final StringBuilder logBuffer = new StringBuilder();
     private static final int MAX_LOG_CHARS = 16 * 1024;
-    private ModPeRuntimeController runtimeController;
+    private ModPeRuntimeEventBridge runtimeBridge;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -195,7 +196,7 @@ public final class ScriptManagerActivity extends Activity {
         toggle.setText(script.enabled ? "Disable" : "Enable");
         toggle.setOnClickListener(v -> {
             try {
-                if (runtimeController != null) {
+                if (runtimeBridge != null) {
                     appendLog("Stop the runtime before changing enabled scripts.");
                     return;
                 }
