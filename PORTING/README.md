@@ -37,3 +37,11 @@ Most upstream code is Apache-2.0, but the upstream README identifies third-party
 components under separate licenses, including EPL and LGPL components. Review
 individual licenses before redistributing any copied or modified component.
 Do not add proprietary Minecraft or FMOD libraries to this repository.
+
+
+## Native bridge status
+
+The Android shell now loads `libastra_port_probe.so` through a small JNI
+diagnostics bridge and displays the compiled ABI and pointer width. This is
+a build/runtime verification step only. It does not attach to the Minecraft
+process, resolve game symbols, or dispatch live ModPE callbacks.
