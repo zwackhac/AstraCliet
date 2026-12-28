@@ -48,6 +48,11 @@ public final class MainActivity extends Activity {
                 startActivity(new Intent(this, ScriptManagerActivity.class)));
         root.addView(scriptsButton, buttonParams);
 
+        Button inspectInstalledButton = new Button(this);
+        inspectInstalledButton.setText("Analyze Installed MCBE Binary");
+        inspectInstalledButton.setOnClickListener(view -> inspectInstalledMinecraft());
+        root.addView(inspectInstalledButton, buttonParams);
+
         Button inspectApkButton = new Button(this);
         inspectApkButton.setText("Inspect MCPE APK (offline)");
         inspectApkButton.setOnClickListener(view -> chooseApkForInspection());
@@ -78,6 +83,16 @@ public final class MainActivity extends Activity {
                 + "\n\n" + NativePortBridge.getBuildInfo()
                 + "\n\n" + NativeEngineBridge.getStatus());
         launchButton.setEnabled(installed);
+    }
+
+    private void inspectInstalledMinecraft() {
+        status.setText("Reading installed Minecraft package and inspecting native library…");
+        new Thread(() -> {
+            String report = ApkPatchInspector.inspectInstalled(this, MINECRAFT_PACKAGE);
+            runOnUiThread(() -> {
+                if (!isFinishing() && !isDestroyed()) status.setText(report);
+            });
+        }, "astra-installed-mcbe-inspector").start();
     }
 
     private void chooseApkForInspection() {
