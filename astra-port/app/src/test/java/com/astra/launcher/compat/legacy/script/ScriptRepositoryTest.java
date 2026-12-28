@@ -10,6 +10,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.HashMap;
+import java.util.Map;
 
 import static org.junit.Assert.*;
 
@@ -88,6 +90,40 @@ public final class ScriptRepositoryTest {
         }
         assertEquals("old source", repository.readSource("stable.js"));
         assertEquals(1, repository.listScripts().size());
+    }
+
+    @Test
+    public void enabledStatePersistsAcrossRepositoryInstancesAndIsRemovedOnDelete()
+            throws Exception {
+        File directory = new File(temporaryFolder.getRoot(), "persistent-scripts");
+        Map<String, Boolean> values = new HashMap<>();
+        ScriptEnabledStore store = new ScriptEnabledStore() {
+            @Override public boolean isEnabled(String id) {
+                return Boolean.TRUE.equals(values.get(id));
+            }
+            @Override public void setEnabled(String id, boolean enabled) {
+                values.put(id, enabled);
+            }
+            @Override public void remove(String id) {
+                values.remove(id);
+            }
+        };
+
+        ScriptRepository first = new ScriptRepository(directory, store);
+        first.importScript("persist.js",
+                new ByteArrayInputStream("clientMessage('persist');"
+                        .getBytes(StandardCharsets.UTF_8)));
+        first.setEnabled("persist.js", true);
+
+        ScriptRepository reopened = new ScriptRepository(directory, store);
+        assertTrue(reopened.isEnabled("persist.js"));
+        assertTrue(reopened.listScripts().get(0).enabled);
+
+        reopened.setEnabled("persist.js", false);
+        assertFalse(first.isEnabled("persist.js"));
+        reopened.setEnabled("persist.js", true);
+        reopened.deleteScript("persist.js");
+        assertFalse(values.containsKey("persist.js"));
     }
 
     @Test
