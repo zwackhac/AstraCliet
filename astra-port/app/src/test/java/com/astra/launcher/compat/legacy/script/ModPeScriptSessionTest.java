@@ -176,6 +176,36 @@ public final class ModPeScriptSessionTest {
     }
 
     @Test
+    public void forwardsFiveArgumentSetTileIncludingDataValue() {
+        RecordingHost host = new RecordingHost();
+        ModPeScriptSession session = new ModPeScriptSession("set-tile-data.js", host);
+        session.load("var result = setTile(8, 9, 10, 11, 12);");
+        assertTrue(host.tileChangedWithData);
+        session.close();
+    }
+
+    @Test
+    public void rejectsFractionalAndNonFiniteSetTileValues() {
+        String[] invalidCalls = {
+                "setTile(1.5, 2, 3, 4);",
+                "setTile(1, 2, 3, 4, NaN);",
+                "setTile(1, 2, 3, 4, Infinity);",
+                "setTile(1, 2, 3, 4, -2147483649);"
+        };
+        for (String source : invalidCalls) {
+            ModPeScriptSession session = new ModPeScriptSession("invalid-set-tile.js", new RecordingHost());
+            try {
+                session.load(source);
+                fail("Invalid setTile numeric argument must be rejected: " + source);
+            } catch (RuntimeException expected) {
+                assertTrue(expected.getMessage().contains("finite 32-bit integer"));
+            } finally {
+                session.close();
+            }
+        }
+    }
+
+    @Test
     public void hidesRhinoJavaInteropGlobals() {
         RecordingHost host = new RecordingHost();
         ModPeScriptSession session = new ModPeScriptSession("sandbox-test.js", host);
@@ -223,6 +253,7 @@ public final class ModPeScriptSessionTest {
         double x = 12.5;
         int lastTile;
         boolean tileChanged;
+        boolean tileChangedWithData;
 
         @Override public void clientMessage(String message) { lastMessage = message; }
         @Override public double getPlayerX() { return x; }
@@ -234,7 +265,8 @@ public final class ModPeScriptSessionTest {
         }
         @Override public boolean setTile(int x, int y, int z, int blockId, int data) {
             tileChanged = x == 4 && y == 5 && z == 6 && blockId == 7 && data == 0;
-            return tileChanged;
+            tileChangedWithData = x == 8 && y == 9 && z == 10 && blockId == 11 && data == 12;
+            return tileChanged || tileChangedWithData;
         }
     }
 }
