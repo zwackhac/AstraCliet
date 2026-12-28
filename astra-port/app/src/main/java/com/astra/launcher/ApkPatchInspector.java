@@ -100,9 +100,12 @@ public final class ApkPatchInspector {
                 : Build.VERSION.SDK_INT >= 28 ? String.valueOf(packageInfo.getLongVersionCode())
                 : String.valueOf(packageInfo.versionCode);
 
+        String detectedAbi = hasArmv7 ? "armeabi-v7a" : "";
+        NativePatchProfile profile = NativePatchProfileRegistry.find(
+                packageName, versionCode, detectedAbi, minecraftLibrarySha256);
         NativePatchCompatibility.Result compatibility = NativePatchCompatibility.evaluate(
                 packageName, versionCode, hasArmv7, hasMinecraft,
-                hasArmv7 ? "armeabi-v7a" : "", minecraftLibrarySha256, null);
+                detectedAbi, minecraftLibrarySha256, profile);
 
         return "Offline APK inspection complete"
                 + "\nPackage: " + packageName
