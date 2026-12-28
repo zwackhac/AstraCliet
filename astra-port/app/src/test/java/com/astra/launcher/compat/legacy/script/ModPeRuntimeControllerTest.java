@@ -33,7 +33,7 @@ public final class ModPeRuntimeControllerTest {
     public void reportsLoadFailuresAndKeepsHealthyScriptsRunning() {
         FakeSource source = new FakeSource() {
             @Override public String readSource(String id) throws IOException {
-                if ("broken.js".equals(id)) return "function {";
+                if ("broken.js".equals(id)) return "var broken = ;";
                 return super.readSource(id);
             }
         };
