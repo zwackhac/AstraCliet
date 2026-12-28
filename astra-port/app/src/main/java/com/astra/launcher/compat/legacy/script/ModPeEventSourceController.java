@@ -72,11 +72,6 @@ public final class ModPeEventSourceController {
 
     /** Drains queued events on the caller's thread. */
     public ModPeEventQueue.DrainReport drain(int maxEvents) {
-        synchronized (this) {
-            if (!started || stopped) {
-                return bridge.drain(maxEvents);
-            }
-        }
         return bridge.drain(maxEvents);
     }
 
@@ -90,9 +85,10 @@ public final class ModPeEventSourceController {
         started = false;
         try {
             source.stop();
-        } finally {
-            return bridge.stop();
+        } catch (RuntimeException error) {
+            sourceErrors.add("Event source stop failed: " + describe(error));
         }
+        return bridge.stop();
     }
 
     public synchronized List<String> getSourceErrors() {
