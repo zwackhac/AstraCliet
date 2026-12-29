@@ -131,7 +131,10 @@ public final class MainActivity extends Activity {
         root.addView(footer, footerParams);
 
         setContentView(scroll);
-        NativeEngineBridge.initialize();
+        boolean nativeReady = NativeEngineBridge.initialize();
+        showDiagnostic("ASTRA NATIVE DIAGNOSTICS\n"
+                + (nativeReady ? NativeEngineBridge.getStatus()
+                : "Astra native engine core: initialization failed or unavailable"));
         refreshInstallState();
     }
 
