@@ -62,7 +62,10 @@ public final class NativeBuildEvidenceExporterTest {
         String json = NativeBuildEvidenceExporter.toJson(report);
         assertTrue(json.contains("\"dex_inventory\": {\"files_scanned\":2"));
         assertTrue(json.contains("\"bytes_parsed\":4096"));
+        assertTrue(json.contains("\"classes_scanned\":12"));
         assertTrue(json.contains("\"native_declarations\":1"));
+        assertTrue(json.contains("\"static_native_declarations\":1"));
+        assertTrue(json.contains("\"instance_native_declarations\":0"));
         assertTrue(json.contains("Lcom/example/NativeBridge;->nativeInit(I)Z"));
         assertTrue(json.contains("classes3.dex: parse failed (Exception)"));
     }
@@ -71,7 +74,10 @@ public final class NativeBuildEvidenceExporterTest {
         String json = NativeBuildEvidenceExporter.toJson("Package: com.mojang.minecraftpe");
         assertTrue(json.contains("\"dex_inventory\": {\"files_scanned\":null"));
         assertTrue(json.contains("\"bytes_parsed\":null"));
+        assertTrue(json.contains("\"classes_scanned\":null"));
         assertTrue(json.contains("\"native_declarations\":null"));
+        assertTrue(json.contains("\"static_native_declarations\":null"));
+        assertTrue(json.contains("\"instance_native_declarations\":null"));
     }
 
     @Test public void exportsDeviceAbisAsArrayAndVersionCodeAsNumber() {
