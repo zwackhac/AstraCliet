@@ -3,6 +3,7 @@
     <queries>
         <package android:name="com.mojang.minecraftpe" />
     </queries>
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <application
         android:allowBackup="false"
         android:label="ASTRA Launcher"
