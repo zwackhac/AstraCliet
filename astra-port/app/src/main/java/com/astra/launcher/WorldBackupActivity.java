@@ -33,6 +33,7 @@ public final class WorldBackupActivity extends Activity {
     private int selected = -1;
     private LinearLayout list;
     private TextView status;
+    private DocumentFile pendingBackupWorld;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -52,7 +53,7 @@ public final class WorldBackupActivity extends Activity {
         list.setOrientation(LinearLayout.VERTICAL);
         root.addView(list, params());
         add(root, "BACK UP SELECTED WORLD (.ZIP)", v -> backupSelected(), 12);
-        add(root, "RESTORE WORLD FROM ZIP", v -> chooseZip(), 8);
+        add(root, "RESTORE WORLD FROM ZIP / .MCWORLD", v -> chooseZip(), 8);
         status = label("No folder selected yet.", 12, 0xFFDCE5F5, false);
         status.setPadding(dp(12), dp(12), dp(12), dp(12));
         status.setBackground(round(PANEL));
@@ -75,7 +76,7 @@ public final class WorldBackupActivity extends Activity {
     private void chooseZip() {
         Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         i.addCategory(Intent.CATEGORY_OPENABLE);
-        i.setType("application/zip");
+        i.setType("*/*");
         startActivityForResult(i, PICK_ZIP);
     }
 
@@ -90,8 +91,10 @@ public final class WorldBackupActivity extends Activity {
             getPreferences(MODE_PRIVATE).edit().putString(TREE, uri.toString()).apply();
             refreshWorlds();
         } else if (request == SAVE_ZIP) {
-            if (selected < 0 || selected >= worlds.size()) { status.setText("Select a world again before backup."); return; }
-            new Thread(() -> writeBackup(uri), "astra-world-backup").start();
+            DocumentFile world = pendingBackupWorld;
+            pendingBackupWorld = null;
+            if (world == null) { status.setText("Select a world again before backup."); return; }
+            new Thread(() -> writeBackup(world, uri), "astra-world-backup").start();
         } else if (request == PICK_ZIP) {
             if (worldsTree == null) { status.setText("Select the Minecraft worlds folder first."); return; }
             new Thread(() -> restoreZip(uri), "astra-world-restore").start();
@@ -125,13 +128,13 @@ public final class WorldBackupActivity extends Activity {
         Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
         i.addCategory(Intent.CATEGORY_OPENABLE);
         i.setType("application/zip");
+        pendingBackupWorld = world;
         String name = safeName(world.getName());
         i.putExtra(Intent.EXTRA_TITLE, name + "-backup.zip");
         startActivityForResult(i, SAVE_ZIP);
     }
 
-    private void writeBackup(Uri target) {
-        DocumentFile world = worlds.get(selected);
+    private void writeBackup(DocumentFile world, Uri target) {
         try (OutputStream raw = getContentResolver().openOutputStream(target);
              ZipOutputStream zip = new ZipOutputStream(raw)) {
             if (raw == null) throw new java.io.IOException("Cannot create output file.");
@@ -161,40 +164,59 @@ public final class WorldBackupActivity extends Activity {
 
     private void restoreZip(Uri source) {
         DocumentFile dest = null;
+        String base = "Restored-" + System.currentTimeMillis();
         try {
+            // Inspect the ZIP before creating files and detect a common single parent folder.
+            String stripPrefix = inspectZip(source);
             DocumentFile root = DocumentFile.fromTreeUri(this, worldsTree);
-            String base = "Restored-" + System.currentTimeMillis();
+            if (root == null || !root.isDirectory())
+                throw new java.io.IOException("Selected Minecraft worlds folder is no longer accessible.");
             dest = root.createDirectory(base);
             if (dest == null) throw new java.io.IOException("Cannot create a new world folder in the selected location.");
+
             long total = 0;
-            Set<String> seenEntries = new HashSet<>();
             try (InputStream raw = getContentResolver().openInputStream(source);
                  ZipInputStream zip = new ZipInputStream(raw)) {
                 if (raw == null) throw new java.io.IOException("Cannot read ZIP.");
                 ZipEntry entry;
+                byte[] buf = new byte[32768];
                 while ((entry = zip.getNextEntry()) != null) {
                     String path = entry.getName();
-                    if (path.startsWith("/") || path.contains("\\") || path.equals("..") || path.startsWith("../") || path.contains("/../"))
-                        throw new java.io.IOException("Unsafe ZIP path rejected.");
-                    DocumentFile parent = dest;
+                    validateZipPath(path);
+                    if (!stripPrefix.isEmpty()) {
+                        if (!path.startsWith(stripPrefix))
+                            throw new java.io.IOException("ZIP structure changed during restore.");
+                        path = path.substring(stripPrefix.length());
+                        if (path.isEmpty()) { zip.closeEntry(); continue; }
+                    }
                     String[] parts = path.split("/");
+                    DocumentFile parent = dest;
                     for (int i = 0; i < parts.length - 1; i++) {
                         if (parts[i].isEmpty()) continue;
                         DocumentFile next = parent.findFile(parts[i]);
                         if (next == null) next = parent.createDirectory(parts[i]);
-                        if (next == null || !next.isDirectory()) throw new java.io.IOException("Cannot create ZIP folder.");
+                        if (next == null || !next.isDirectory())
+                            throw new java.io.IOException("Cannot create ZIP folder: " + parts[i]);
                         parent = next;
                     }
                     String leaf = parts[parts.length - 1];
-                    if (!leaf.isEmpty() && !entry.isDirectory()) {
+                    if (entry.isDirectory() || path.endsWith("/")) {
+                        if (!leaf.isEmpty()) {
+                            DocumentFile dir = parent.findFile(leaf);
+                            if (dir == null) dir = parent.createDirectory(leaf);
+                            if (dir == null || !dir.isDirectory())
+                                throw new java.io.IOException("Cannot create ZIP folder: " + leaf);
+                        }
+                    } else {
                         DocumentFile file = parent.createFile("application/octet-stream", leaf);
                         if (file == null) throw new java.io.IOException("Cannot create restored file: " + leaf);
                         try (OutputStream out = getContentResolver().openOutputStream(file.getUri())) {
                             if (out == null) throw new java.io.IOException("Cannot write restored file.");
-                            byte[] buf = new byte[32768]; int n;
+                            int n;
                             while ((n = zip.read(buf)) != -1) {
                                 total += n;
-                                if (total > MAX_RESTORE_BYTES) throw new java.io.IOException("ZIP exceeds 1 GiB restore limit.");
+                                if (total > MAX_RESTORE_BYTES)
+                                    throw new java.io.IOException("ZIP exceeds 1 GiB restore limit.");
                                 out.write(buf, 0, n);
                             }
                         }
@@ -203,18 +225,85 @@ public final class WorldBackupActivity extends Activity {
                 }
             }
             DocumentFile level = dest.findFile("level.dat");
-            if (level == null || !level.isFile()) throw new java.io.IOException("ZIP is not a world backup: level.dat is missing at the archive root.");
-            runOnUiThread(() -> { status.setText("Restore finished in folder: " + base + ". Check the game before deleting any backup."); refreshWorlds(); });
+            if (level == null || !level.isFile())
+                throw new java.io.IOException("ZIP is not a world backup: level.dat is missing at the world root.");
+            runOnUiThread(() -> {
+                status.setText("Restore finished in folder: " + base + ". Check the game before deleting any backup.");
+                refreshWorlds();
+            });
         } catch (Exception e) {
-            if (dest != null) dest.delete();
-            final String message = e.getMessage();
+            boolean cleaned = dest == null || deleteTree(dest);
+            final String message = (e.getMessage() == null ? "Unknown ZIP error." : e.getMessage())
+                    + (cleaned ? "" : " Cleanup was incomplete; inspect the Restored folder before retrying.");
             runOnUiThread(() -> status.setText("Restore failed: " + message));
         }
     }
 
+    private String inspectZip(Uri source) throws Exception {
+        Set<String> seenEntries = new HashSet<>();
+        String commonRoot = null;
+        boolean oneRoot = true;
+        boolean rootLevelDat = false;
+        boolean nestedLevelDat = false;
+        long total = 0;
+        int entryCount = 0;
+        try (InputStream raw = getContentResolver().openInputStream(source);
+             ZipInputStream zip = new ZipInputStream(raw)) {
+            if (raw == null) throw new java.io.IOException("Cannot read ZIP or .mcworld file.");
+            ZipEntry entry;
+            byte[] buffer = new byte[32768];
+            while ((entry = zip.getNextEntry()) != null) {
+                String path = entry.getName();
+                validateZipPath(path);
+                String clean = path.endsWith("/") ? path.substring(0, path.length() - 1) : path;
+                if (!seenEntries.add(clean)) throw new java.io.IOException("ZIP contains duplicate paths.");
+                if (++entryCount > 50000)
+                    throw new java.io.IOException("ZIP contains too many entries (limit: 50,000).");
+                int slash = clean.indexOf("/");
+                if (slash < 0) {
+                    if (entry.isDirectory()) {
+                        if (commonRoot == null) commonRoot = clean;
+                        else if (!commonRoot.equals(clean)) oneRoot = false;
+                    } else {
+                        oneRoot = false;
+                        if ("level.dat".equals(clean)) rootLevelDat = true;
+                    }
+                } else {
+                    String top = clean.substring(0, slash);
+                    if (commonRoot == null) commonRoot = top;
+                    else if (!commonRoot.equals(top)) oneRoot = false;
+                    if (!entry.isDirectory() && "level.dat".equals(clean.substring(slash + 1)))
+                        nestedLevelDat = true;
+                }
+                int n;
+                while ((n = zip.read(buffer)) != -1) {
+                    total += n;
+                    if (total > MAX_RESTORE_BYTES)
+                        throw new java.io.IOException("ZIP exceeds 1 GiB restore limit.");
+                }
+                zip.closeEntry();
+            }
+        }
+        if (entryCount == 0) throw new java.io.IOException("The selected file is not a readable world ZIP.");
+        if (rootLevelDat) return "";
+        if (oneRoot && commonRoot != null && nestedLevelDat) return commonRoot + "/";
+        throw new java.io.IOException("No level.dat found at the archive root or inside one parent folder.");
+    }
+
+    private boolean deleteTree(DocumentFile node) {
+        if (node == null) return true;
+        boolean childrenDeleted = true;
+        if (node.isDirectory()) {
+            for (DocumentFile child : node.listFiles()) {
+                if (!deleteTree(child)) childrenDeleted = false;
+            }
+        }
+        return node.delete() && childrenDeleted;
+    }
+
     private void validateZipPath(String path) throws java.io.IOException {
-        if (path == null || path.isEmpty() || path.startsWith("/") || path.startsWith("\\\\")
-                || path.contains("\\\\") || path.indexOf(':') >= 0 || path.indexOf('\0') >= 0)
+        if (path == null || path.isEmpty() || path.startsWith("/") || path.indexOf('\\\\') >= 0
+                || path.indexOf(':') >= 0 || path.indexOf('\\0') >= 0)
             throw new java.io.IOException("Unsafe ZIP path rejected.");
         String checked = path.endsWith("/") ? path.substring(0, path.length() - 1) : path;
         if (checked.isEmpty()) throw new java.io.IOException("Empty ZIP path rejected.");
