@@ -23,7 +23,7 @@ public final class MainActivity extends Activity {
     private TextView gameStatus;
     private TextView gameDetail;
     private TextView diagnosticsOutput;
-    private TextView launchButton;
+    private View launchButton;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -141,7 +141,7 @@ public final class MainActivity extends Activity {
         return layout;
     }
 
-    private TextView actionCard(String title, String detail, int color, View.OnClickListener listener) {
+    private LinearLayout actionCard(String title, String detail, int color, View.OnClickListener listener) {
         LinearLayout card = panel(color);
         TextView heading = text(title, 14, TEXT, true);
         card.addView(heading, matchWrap());
@@ -152,7 +152,7 @@ public final class MainActivity extends Activity {
         card.setClickable(true);
         card.setFocusable(true);
         card.setOnClickListener(listener);
-        return wrapAsTextSurface(card);
+        return card;
     }
 
     // A clickable LinearLayout is returned through this TextView-compatible helper.
