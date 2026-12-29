@@ -155,25 +155,6 @@ public final class MainActivity extends Activity {
         return card;
     }
 
-    // A clickable LinearLayout is returned through this TextView-compatible helper.
-    private TextView wrapAsTextSurface(LinearLayout card) {
-        TextView surface = new TextView(this);
-        surface.setText("");
-        surface.setPadding(0, 0, 0, 0);
-        surface.setBackgroundColor(0x00000000);
-        surface.setTag(card);
-        surface.setOnClickListener(v -> card.performClick());
-        surface.setContentDescription("Open launcher tool");
-        surface.setMinimumHeight(dp(56));
-        surface.setBackground(round(0x00000000, 14));
-        surface.setFocusable(true);
-        surface.setClickable(true);
-        surface.setCompoundDrawablePadding(0);
-        surface.setVisibility(View.GONE);
-        // The actual card is inserted by addCard below.
-        return surface;
-    }
-
     private TextView text(String value, int size, int color, boolean bold) {
         TextView view = new TextView(this);
         view.setText(value);
