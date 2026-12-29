@@ -10,9 +10,13 @@ import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 public final class VersionManagerActivity extends Activity {
     private static final String GAME_PACKAGE = "com.mojang.minecraftpe";
+    private static final String PREFS = "astra_version_manager";
+    private static final String HISTORY = "inspection_history";
     private TextView report;
 
     @Override
@@ -28,22 +32,18 @@ public final class VersionManagerActivity extends Activity {
         root.setPadding(dp(20), dp(20), dp(20), dp(24));
         scroll.addView(root);
 
-        TextView title = label("VERSION MANAGER", 24, 0xFFF4F7FF, true);
-        root.addView(title);
-        TextView subtitle = label("Inspect installed and locally selected Bedrock APK versions.", 13, 0xFFAAB6CC, false);
+        root.addView(label("VERSION MANAGER", 24, 0xFFF4F7FF, true));
+        TextView subtitle = label("Inspect installed and local Bedrock APK versions. Recent inspections stay on this device.", 13, 0xFFAAB6CC, false);
         LinearLayout.LayoutParams sub = params();
         sub.topMargin = dp(6);
         root.addView(subtitle, sub);
 
-        Button refresh = button("REFRESH INSTALLED VERSION", v -> showInstalled());
-        LinearLayout.LayoutParams refreshParams = params();
-        refreshParams.topMargin = dp(18);
-        root.addView(refresh, refreshParams);
-
-        Button choose = button("INSPECT LOCAL APK", v -> chooseApk());
-        LinearLayout.LayoutParams chooseParams = params();
-        chooseParams.topMargin = dp(8);
-        root.addView(choose, chooseParams);
+        addButton(root, "REFRESH INSTALLED VERSION", v -> showInstalled(), 18);
+        addButton(root, "INSPECT LOCAL APK", v -> chooseApk(), 8);
+        addButton(root, "CLEAR INSPECTION HISTORY", v -> {
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit().remove(HISTORY).apply();
+            showInstalled();
+        }, 8);
 
         report = label("Choose an action to inspect a game version.", 13, 0xFFDCE5F5, false);
         report.setPadding(dp(14), dp(14), dp(14), dp(14));
@@ -55,7 +55,7 @@ public final class VersionManagerActivity extends Activity {
         reportParams.topMargin = dp(14);
         root.addView(report, reportParams);
 
-        TextView note = label("This screen only reads package metadata. It does not patch, replace, or install game files.", 11, 0xFFAAB6CC, false);
+        TextView note = label("Read-only mode: ASTRA does not patch, replace, or install game files.", 11, 0xFFAAB6CC, false);
         LinearLayout.LayoutParams noteParams = params();
         noteParams.topMargin = dp(12);
         root.addView(note, noteParams);
@@ -65,20 +65,36 @@ public final class VersionManagerActivity extends Activity {
     }
 
     private void showInstalled() {
+        StringBuilder text = new StringBuilder("INSTALLED MINECRAFT BEDROCK\n\n");
         try {
             PackageInfo info = getPackageManager().getPackageInfo(GAME_PACKAGE, 0);
-            long versionCode = android.os.Build.VERSION.SDK_INT >= 28
-                    ? info.getLongVersionCode() : info.versionCode;
-            report.setText("INSTALLED MINECRAFT BEDROCK\n\n"
-                    + "Package: " + info.packageName + "\n"
-                    + "Version: " + info.versionName + "\n"
-                    + "Version code: " + versionCode + "\n"
-                    + "First installed: " + info.firstInstallTime + "\n"
-                    + "Last updated: " + info.lastUpdateTime);
+            long code = android.os.Build.VERSION.SDK_INT >= 28 ? info.getLongVersionCode() : info.versionCode;
+            text.append("Package: ").append(info.packageName)
+                    .append("\nVersion: ").append(info.versionName)
+                    .append("\nVersion code: ").append(code)
+                    .append("\nFirst installed: ").append(info.firstInstallTime)
+                    .append("\nLast updated: ").append(info.lastUpdateTime);
         } catch (PackageManager.NameNotFoundException e) {
-            report.setText("Minecraft Bedrock is not installed or is not visible to ASTRA.\n\n"
-                    + "Package checked: " + GAME_PACKAGE);
+            text.append("Minecraft Bedrock is not installed or is not visible to ASTRA.")
+                    .append("\nPackage checked: ").append(GAME_PACKAGE);
         }
+        text.append("\n\nRECENT LOCAL APK INSPECTIONS\n");
+        JSONArray history = readHistory();
+        if (history.length() == 0) {
+            text.append("\nNo local APK inspections saved yet.");
+        } else {
+            for (int i = 0; i < history.length(); i++) {
+                JSONObject item = history.optJSONObject(i);
+                if (item == null) continue;
+                text.append("\n").append(i + 1).append(". ")
+                        .append(item.optString("package", "Unknown package"))
+                        .append("\n   Version: ").append(item.optString("version", "unknown"))
+                        .append(" (").append(item.optLong("code", 0)).append(")")
+                        .append("\n   Checked: ").append(item.optString("checked", "unknown"))
+                        .append("\n");
+            }
+        }
+        report.setText(text.toString());
     }
 
     private void chooseApk() {
@@ -96,36 +112,69 @@ public final class VersionManagerActivity extends Activity {
         report.setText("Reading selected APK metadata…");
         new Thread(() -> {
             String result;
+            String tempPath = getCacheDir().getAbsolutePath() + "/astra-version-inspect-" + System.nanoTime() + ".apk";
             try {
-                String path = getCacheDir().getAbsolutePath() + "/astra-version-inspect-" + System.nanoTime() + ".apk";
                 try (java.io.InputStream in = getContentResolver().openInputStream(uri);
-                     java.io.FileOutputStream out = new java.io.FileOutputStream(path)) {
+                     java.io.FileOutputStream out = new java.io.FileOutputStream(tempPath)) {
                     if (in == null) throw new java.io.IOException("Unable to open selected document.");
                     byte[] buffer = new byte[8192];
                     int count;
                     while ((count = in.read(buffer)) != -1) out.write(buffer, 0, count);
                 }
-                PackageInfo info = getPackageManager().getPackageArchiveInfo(path, 0);
-                new java.io.File(path).delete();
+                PackageInfo info = getPackageManager().getPackageArchiveInfo(tempPath, 0);
                 if (info == null) {
                     result = "The selected file is not a readable Android APK.";
                 } else {
-                    long versionCode = android.os.Build.VERSION.SDK_INT >= 28
-                            ? info.getLongVersionCode() : info.versionCode;
-                    result = "SELECTED APK\n\n"
-                            + "Package: " + info.packageName + "\n"
-                            + "Version: " + info.versionName + "\n"
-                            + "Version code: " + versionCode + "\n\n"
+                    long code = android.os.Build.VERSION.SDK_INT >= 28 ? info.getLongVersionCode() : info.versionCode;
+                    String version = info.versionName == null ? "unknown" : info.versionName;
+                    saveInspection(info.packageName, version, code);
+                    result = "SELECTED APK\n\nPackage: " + info.packageName
+                            + "\nVersion: " + version
+                            + "\nVersion code: " + code + "\n\n"
                             + (GAME_PACKAGE.equals(info.packageName)
                                 ? "Package matches Minecraft Bedrock."
-                                : "Warning: package does not match Minecraft Bedrock.");
+                                : "Warning: package does not match Minecraft Bedrock.")
+                            + "\n\nInspection saved to local history.";
                 }
             } catch (Exception e) {
                 result = "Could not inspect APK: " + e.getClass().getSimpleName() + ": " + e.getMessage();
+            } finally {
+                new java.io.File(tempPath).delete();
             }
             final String output = result;
             runOnUiThread(() -> report.setText(output));
         }, "astra-version-inspector").start();
+    }
+
+    private JSONArray readHistory() {
+        try {
+            return new JSONArray(getSharedPreferences(PREFS, MODE_PRIVATE).getString(HISTORY, "[]"));
+        } catch (Exception ignored) {
+            return new JSONArray();
+        }
+    }
+
+    private void saveInspection(String packageName, String version, long code) throws Exception {
+        JSONArray old = readHistory();
+        JSONArray updated = new JSONArray();
+        updated.put(new JSONObject()
+                .put("package", packageName)
+                .put("version", version)
+                .put("code", code)
+                .put("checked", new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
+                        .format(new java.util.Date())));
+        for (int i = 0; i < old.length() && updated.length() < 10; i++) {
+            JSONObject item = old.optJSONObject(i);
+            if (item != null) updated.put(item);
+        }
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(HISTORY, updated.toString()).apply();
+    }
+
+    private void addButton(LinearLayout root, String value, android.view.View.OnClickListener listener, int top) {
+        Button button = button(value, listener);
+        LinearLayout.LayoutParams p = params();
+        p.topMargin = dp(top);
+        root.addView(button, p);
     }
 
     private TextView label(String value, int size, int color, boolean bold) {
