@@ -76,8 +76,6 @@ public final class NativeBuildEvidenceExporter {
                     .append(jsonValue(field.getKey(), field.getValue()));
         }
         json.append("\n  },");
-        json.append("\n  },");
-        json.append("\n  \"device_abis\": ").append(stringArray(value(source, "Device ABIs"))).append(",");
         json.append("\n  \"native_library_inventory\": ")
                 .append(nativeLibraries(source)).append(",");
         json.append("\n  \"symbol_inventory_summary\": ")
@@ -102,6 +100,7 @@ public final class NativeBuildEvidenceExporter {
             if ("false".equalsIgnoreCase(value)) return "false";
             return "null";
         }
+        if ("device_abis".equals(key)) return stringArray(value);
         if ("version_code".equals(key)) {
             try { return String.valueOf(Long.parseLong(value)); }
             catch (Exception ignored) { return "null"; }
