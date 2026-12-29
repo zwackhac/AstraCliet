@@ -83,6 +83,9 @@ public final class MainActivity extends Activity {
         toolsHeadingParams.topMargin = dp(18);
         root.addView(toolsHeading, toolsHeadingParams);
 
+        root.addView(actionCard("VERSION MANAGER", "Inspect installed and local Minecraft APK versions", PANEL_ALT,
+                view -> startActivity(new Intent(this, VersionManagerActivity.class))), matchWrap());
+
         root.addView(actionCard("MODPE SCRIPT MANAGER", "Manage and inspect local scripts", PANEL_ALT,
                 view -> startActivity(new Intent(this, ScriptManagerActivity.class))), matchWrap());
 
