@@ -50,7 +50,10 @@ public final class NativeBuildEvidenceExporterTest {
     @Test public void exportsStructuredDexInventoryAndWarnings() {
         String report = "DEX files scanned: 2\n"
                 + "DEX bytes parsed: 4096\n"
+                + "DEX classes scanned: 12\n"
                 + "Native Java declarations: 1\n"
+                + "Static native declarations: 1\n"
+                + "Instance native declarations: 0\n"
                 + "Declaration samples (class->method descriptor):\n"
                 + "Lcom/example/NativeBridge;->nativeInit(I)Z\n"
                 + "DEX warnings:\n"
