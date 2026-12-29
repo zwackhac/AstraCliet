@@ -18,7 +18,7 @@ import java.util.zip.ZipFile;
 
 /** Read-only APK preflight. It never changes or installs the selected APK. */
 public final class ApkPatchInspector {
-    private static final long MAX_APK_BYTES = 512L * 1024L * 1024L;
+    private static final long MAX_APK_BYTES = 5L * 1024L * 1024L * 1024L;
     private static final int MAX_ENTRIES = 20000;
     private static final int ELF_HEADER_BYTES = 64;
 
@@ -37,7 +37,7 @@ public final class ApkPatchInspector {
                         + "Use the offline APK picker if you can access an APK copy.";
             }
             if (apk.length() > MAX_APK_BYTES) {
-                return "Installed APK exceeds the 512 MiB inspection limit.";
+                return "Installed APK exceeds the 5 GiB inspection limit.";
             }
             return inspectArchive(context, apk, hashFile(apk));
         } catch (Exception exception) {
@@ -129,7 +129,7 @@ public final class ApkPatchInspector {
             int count;
             while ((count = input.read(buffer)) != -1) {
                 total += count;
-                if (total > MAX_APK_BYTES) throw new IllegalArgumentException("Selected file exceeds 512 MiB inspection limit");
+                if (total > MAX_APK_BYTES) throw new IllegalArgumentException("Selected file exceeds 5 GiB inspection limit");
                 digest.update(buffer, 0, count);
                 output.write(buffer, 0, count);
             }
@@ -258,7 +258,7 @@ public final class ApkPatchInspector {
     private static String inspectSymbolMetadata(Context context, ZipFile zip,
                                                 ZipEntry entry) throws Exception {
         if (entry.getSize() > MAX_APK_BYTES) {
-            throw new IllegalArgumentException("Native library exceeds 512 MiB inspection limit");
+            throw new IllegalArgumentException("Native library exceeds 5 GiB inspection limit");
         }
         File temp = File.createTempFile("astra-elf-inspect-", ".so", context.getCacheDir());
         try {
@@ -270,7 +270,7 @@ public final class ApkPatchInspector {
                 while ((count = input.read(buffer)) != -1) {
                     total += count;
                     if (total > MAX_APK_BYTES) {
-                        throw new IllegalArgumentException("Expanded native library exceeds 512 MiB limit");
+                        throw new IllegalArgumentException("Expanded native library exceeds 5 GiB limit");
                     }
                     output.write(buffer, 0, count);
                 }
