@@ -58,7 +58,7 @@ public final class WorldBackupActivity extends Activity {
         status.setPadding(dp(12), dp(12), dp(12), dp(12));
         status.setBackground(round(PANEL));
         LinearLayout.LayoutParams sp = params(); sp.topMargin = dp(14); root.addView(status, sp);
-        root.addView(label("Important: restoring creates a new folder with the ZIP name. It does not overwrite an existing world. Keep a separate copy of important worlds.", 11, 0xFFFFC27A, false));
+        root.addView(label("Important: backups are verified and limited to 1 GiB / 50,000 items. Restoring creates a new folder and never overwrites an existing world. Keep a separate copy of important worlds.", 11, 0xFFFFC27A, false));
         setContentView(scroll);
         String saved = getPreferences(MODE_PRIVATE).getString(TREE, null);
         if (saved != null) {
@@ -135,31 +135,84 @@ public final class WorldBackupActivity extends Activity {
     }
 
     private void writeBackup(DocumentFile world, Uri target) {
-        try (OutputStream raw = getContentResolver().openOutputStream(target);
-             ZipOutputStream zip = new ZipOutputStream(raw)) {
-            if (raw == null) throw new java.io.IOException("Cannot create output file.");
-            zipFolder(world, "", zip);
-            runOnUiThread(() -> status.setText("Backup created: " + world.getName()));
-        } catch (Exception e) { runOnUiThread(() -> status.setText("Backup failed: " + e.getMessage())); }
+        try {
+            DocumentFile level = world.findFile("level.dat");
+            if (level == null || !level.isFile())
+                throw new java.io.IOException("This folder does not look like a Minecraft world: level.dat is missing.");
+
+            BackupStats stats = new BackupStats();
+            Set<String> writtenPaths = new HashSet<>();
+            try (OutputStream raw = getContentResolver().openOutputStream(target)) {
+                if (raw == null) throw new java.io.IOException("Cannot create output file.");
+                try (ZipOutputStream zip = new ZipOutputStream(raw)) {
+                    zipFolder(world, "", zip, stats, writtenPaths);
+                }
+            }
+
+            String wrapper = inspectZip(target);
+            if (!wrapper.isEmpty())
+                throw new java.io.IOException("Backup verification failed: unexpected archive folder.");
+            String detail = "Backup verified: " + world.getName() + " • " + stats.files
+                    + " file(s) • " + formatBytes(stats.bytes) + " uncompressed.";
+            runOnUiThread(() -> {
+                if (!isFinishing() && !isDestroyed()) status.setText(detail);
+            });
+        } catch (Exception e) {
+            try {
+                DocumentFile partial = DocumentFile.fromSingleUri(this, target);
+                if (partial != null) partial.delete();
+                else getContentResolver().delete(target, null, null);
+            } catch (Exception ignored) { }
+            String message = e.getMessage() == null ? "Unknown backup error." : e.getMessage();
+            runOnUiThread(() -> {
+                if (!isFinishing() && !isDestroyed()) status.setText("Backup failed: " + message);
+            });
+        }
     }
 
-    private void zipFolder(DocumentFile folder, String prefix, ZipOutputStream zip) throws Exception {
+    private void zipFolder(DocumentFile folder, String prefix, ZipOutputStream zip,
+                           BackupStats stats, Set<String> writtenPaths) throws Exception {
         for (DocumentFile child : folder.listFiles()) {
             String name = safeName(child.getName());
             String path = prefix + name;
+            if (!writtenPaths.add(path))
+                throw new java.io.IOException("Two world items map to the same ZIP path: " + path);
+            if (++stats.entries > 50000)
+                throw new java.io.IOException("World contains too many items (limit: 50,000).");
+
             if (child.isDirectory()) {
-                zip.putNextEntry(new ZipEntry(path + "/")); zip.closeEntry();
-                zipFolder(child, path + "/", zip);
+                zip.putNextEntry(new ZipEntry(path + "/"));
+                zip.closeEntry();
+                zipFolder(child, path + "/", zip, stats, writtenPaths);
             } else if (child.isFile()) {
                 zip.putNextEntry(new ZipEntry(path));
                 try (InputStream in = getContentResolver().openInputStream(child.getUri())) {
                     if (in == null) throw new java.io.IOException("Cannot read " + path);
-                    byte[] buf = new byte[32768]; int n;
-                    while ((n = in.read(buf)) != -1) zip.write(buf, 0, n);
+                    byte[] buf = new byte[32768];
+                    int n;
+                    while ((n = in.read(buf)) != -1) {
+                        stats.bytes += n;
+                        if (stats.bytes > MAX_RESTORE_BYTES)
+                            throw new java.io.IOException("World exceeds the 1 GiB backup limit.");
+                        zip.write(buf, 0, n);
+                    }
                 }
                 zip.closeEntry();
+                stats.files++;
             }
         }
+    }
+
+    private static final class BackupStats {
+        long bytes;
+        int entries;
+        int files;
+    }
+
+    private String formatBytes(long bytes) {
+        if (bytes < 1024) return bytes + " B";
+        if (bytes < 1024L * 1024L) return String.format(java.util.Locale.US, "%.1f KiB", bytes / 1024.0);
+        return String.format(java.util.Locale.US, "%.1f MiB", bytes / (1024.0 * 1024.0));
     }
 
     private void restoreZip(Uri source) {
