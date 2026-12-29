@@ -60,7 +60,8 @@ public final class DexNativeDeclarationInspector {
                     continue;
                 }
 
-                File temp = File.createTempFile("astra-dex-", ".dex", apk.getParentFile());
+                totalDexBytes += size;
+                File temp = File.createTempFile("astra-dex-", ".dex");
                 try {
                     copyEntry(zip, entry, temp, size);
                     DexBackedDexFile dex = DexFileFactory.loadDexFile(temp, Opcodes.getDefault());
@@ -73,7 +74,6 @@ public final class DexNativeDeclarationInspector {
                             }
                         }
                     }
-                    totalDexBytes += size;
                 } catch (Exception exception) {
                     warnings.add(name + ": parse failed (" + exception.getClass().getSimpleName() + ")");
                 } finally {
