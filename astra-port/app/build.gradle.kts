@@ -40,6 +40,7 @@ android {
 
 dependencies {
     implementation("org.mozilla:rhino:1.9.2")
+    implementation("org.smali:dexlib2:2.5.2")
     implementation("androidx.core:core:1.15.0")
     implementation("androidx.documentfile:documentfile:1.0.1")
 
