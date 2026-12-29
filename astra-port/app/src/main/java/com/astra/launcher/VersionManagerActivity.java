@@ -19,6 +19,8 @@ public final class VersionManagerActivity extends Activity {
     private static final String HISTORY = "inspection_history";
     private static final long MAX_APK_BYTES = 512L * 1024L * 1024L;
     private TextView report;
+    private Button installButton;
+    private Uri selectedGameApk;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -41,6 +43,11 @@ public final class VersionManagerActivity extends Activity {
 
         addButton(root, "REFRESH INSTALLED VERSION", v -> showInstalled(), 18);
         addButton(root, "INSPECT LOCAL APK", v -> chooseApk(), 8);
+        installButton = button("INSTALL SELECTED BEDROCK APK", v -> installSelectedApk());
+        installButton.setVisibility(android.view.View.GONE);
+        LinearLayout.LayoutParams installParams = params();
+        installParams.topMargin = dp(8);
+        root.addView(installButton, installParams);
         addButton(root, "CLEAR INSPECTION HISTORY", v -> {
             getSharedPreferences(PREFS, MODE_PRIVATE).edit().remove(HISTORY).apply();
             showInstalled();
@@ -110,6 +117,12 @@ public final class VersionManagerActivity extends Activity {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode != 8201 || resultCode != RESULT_OK || data == null || data.getData() == null) return;
         Uri uri = data.getData();
+        try {
+            getContentResolver().takePersistableUriPermission(uri,
+                    data.getFlags() & (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION));
+        } catch (SecurityException ignored) { }
+        selectedGameApk = null;
+        installButton.setVisibility(android.view.View.GONE);
         report.setText("Reading selected APK metadata…");
         new Thread(() -> {
             String result;
@@ -136,6 +149,7 @@ public final class VersionManagerActivity extends Activity {
                     long code = android.os.Build.VERSION.SDK_INT >= 28 ? info.getLongVersionCode() : info.versionCode;
                     String version = info.versionName == null ? "unknown" : info.versionName;
                     saveInspection(info.packageName, version, code);
+                    if (GAME_PACKAGE.equals(info.packageName)) selectedGameApk = uri;
                     String comparison = compareWithInstalled(info.packageName, version, code);
                     String nativeReport = ApkPatchInspector.inspect(this, uri);
                     result = "SELECTED APK\n\nPackage: " + info.packageName
@@ -152,7 +166,10 @@ public final class VersionManagerActivity extends Activity {
                 new java.io.File(tempPath).delete();
             }
             final String output = result;
-            runOnUiThread(() -> report.setText(output));
+            runOnUiThread(() -> {
+                report.setText(output);
+                installButton.setVisibility(selectedGameApk != null ? android.view.View.VISIBLE : android.view.View.GONE);
+            });
         }, "astra-version-inspector").start();
     }
 
@@ -172,6 +189,18 @@ public final class VersionManagerActivity extends Activity {
                     + "\nInstalled: " + installedVersion + " (" + installedCode + ")";
         } catch (PackageManager.NameNotFoundException e) {
             return "Package matches Minecraft Bedrock; no installed game version is available to compare.";
+        }
+    }
+
+    private void installSelectedApk() {
+        if (selectedGameApk == null) return;
+        try {
+            Intent install = new Intent(Intent.ACTION_INSTALL_PACKAGE);
+            install.setDataAndType(selectedGameApk, "application/vnd.android.package-archive");
+            install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(install);
+        } catch (Exception error) {
+            report.setText("Could not open Android package installer: " + error.getMessage());
         }
     }
 
