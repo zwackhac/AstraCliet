@@ -72,8 +72,8 @@ public final class VersionManagerActivity extends Activity {
             text.append("Package: ").append(info.packageName)
                     .append("\nVersion: ").append(info.versionName)
                     .append("\nVersion code: ").append(code)
-                    .append("\nFirst installed: ").append(info.firstInstallTime)
-                    .append("\nLast updated: ").append(info.lastUpdateTime);
+                    .append("\nFirst installed: ").append(formatDate(info.firstInstallTime))
+                    .append("\nLast updated: ").append(formatDate(info.lastUpdateTime));
         } catch (PackageManager.NameNotFoundException e) {
             text.append("Minecraft Bedrock is not installed or is not visible to ASTRA.")
                     .append("\nPackage checked: ").append(GAME_PACKAGE);
@@ -195,6 +195,12 @@ public final class VersionManagerActivity extends Activity {
 
     private LinearLayout.LayoutParams params() {
         return new LinearLayout.LayoutParams(-1, -2);
+    }
+
+    private String formatDate(long millis) {
+        if (millis <= 0) return "unknown";
+        return new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
+                .format(new java.util.Date(millis));
     }
 
     private int dp(int value) {
