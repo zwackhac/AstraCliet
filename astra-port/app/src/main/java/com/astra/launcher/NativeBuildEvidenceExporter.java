@@ -171,11 +171,11 @@ public final class NativeBuildEvidenceExporter {
                     && !line.startsWith("… ")) samples.add(quote(line));
             if (inWarnings && !line.isEmpty()) warnings.add(quote(line));
         }
-        return "{\\"files_scanned\\":" + numberOrNull(files)
-                + ",\\"bytes_parsed\\":" + numberOrNull(bytes)
-                + ",\\"native_declarations\\":" + numberOrNull(declarations)
-                + ",\\"samples\\":[" + join(samples) + "]"
-                + ",\\"warnings\\":[" + join(warnings) + "]}";
+        return "{\"files_scanned\":" + numberOrNull(files)
+                + ",\"bytes_parsed\":" + numberOrNull(bytes)
+                + ",\"native_declarations\":" + numberOrNull(declarations)
+                + ",\"samples\":[" + join(samples) + "]"
+                + ",\"warnings\":[" + join(warnings) + "]}";
     }
 
     private static String numberOrNull(String value) {
