@@ -228,14 +228,20 @@ public final class WorldBackupActivity extends Activity {
             if (dest == null) throw new java.io.IOException("Cannot create a new world folder in the selected location.");
 
             long total = 0;
+            Set<String> restoredPaths = new HashSet<>();
+            Set<String> restoredFiles = new HashSet<>();
+            Set<String> restoredDirectories = new HashSet<>();
             try (InputStream raw = getContentResolver().openInputStream(source);
                  ZipInputStream zip = new ZipInputStream(raw)) {
                 if (raw == null) throw new java.io.IOException("Cannot read ZIP.");
                 ZipEntry entry;
                 byte[] buf = new byte[32768];
                 while ((entry = zip.getNextEntry()) != null) {
-                    String path = entry.getName();
-                    validateZipPath(path);
+                    String originalPath = entry.getName();
+                    boolean directoryEntry = entry.isDirectory() || originalPath.endsWith("/");
+                    String cleanPath = WorldArchivePathValidator.record(
+                            originalPath, directoryEntry, restoredPaths, restoredFiles, restoredDirectories);
+                    String path = directoryEntry ? cleanPath + "/" : cleanPath;
                     if (!stripPrefix.isEmpty()) {
                         if (!path.startsWith(stripPrefix))
                             throw new java.io.IOException("ZIP structure changed during restore.");
@@ -294,6 +300,8 @@ public final class WorldBackupActivity extends Activity {
 
     private String inspectZip(Uri source) throws Exception {
         Set<String> seenEntries = new HashSet<>();
+        Set<String> fileEntries = new HashSet<>();
+        Set<String> directoryEntries = new HashSet<>();
         String commonRoot = null;
         boolean oneRoot = true;
         boolean rootLevelDat = false;
@@ -307,9 +315,9 @@ public final class WorldBackupActivity extends Activity {
             byte[] buffer = new byte[32768];
             while ((entry = zip.getNextEntry()) != null) {
                 String path = entry.getName();
-                validateZipPath(path);
-                String clean = path.endsWith("/") ? path.substring(0, path.length() - 1) : path;
-                if (!seenEntries.add(clean)) throw new java.io.IOException("ZIP contains duplicate paths.");
+                boolean directoryEntry = entry.isDirectory() || path.endsWith("/");
+                String clean = WorldArchivePathValidator.record(
+                        path, directoryEntry, seenEntries, fileEntries, directoryEntries);
                 if (++entryCount > 50000)
                     throw new java.io.IOException("ZIP contains too many entries (limit: 50,000).");
                 int slash = clean.indexOf("/");
@@ -352,18 +360,6 @@ public final class WorldBackupActivity extends Activity {
             }
         }
         return node.delete() && childrenDeleted;
-    }
-
-    private void validateZipPath(String path) throws java.io.IOException {
-        if (path == null || path.isEmpty() || path.startsWith("/") || path.contains("\\")
-                || path.indexOf(':') >= 0 || path.indexOf(0) >= 0)
-            throw new java.io.IOException("Unsafe ZIP path rejected.");
-        String checked = path.endsWith("/") ? path.substring(0, path.length() - 1) : path;
-        if (checked.isEmpty()) throw new java.io.IOException("Empty ZIP path rejected.");
-        for (String part : checked.split("/", -1)) {
-            if (part.isEmpty() || part.equals(".") || part.equals(".."))
-                throw new java.io.IOException("Unsafe ZIP path component rejected.");
-        }
     }
 
     private String safeName(String name) {
