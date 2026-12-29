@@ -37,6 +37,9 @@ public final class DexNativeDeclarationInspector {
 
         int dexFiles = 0;
         int nativeDeclarations = 0;
+        int classesScanned = 0;
+        int staticNativeDeclarations = 0;
+        int instanceNativeDeclarations = 0;
         long totalDexBytes = 0;
         List<String> samples = new ArrayList<>();
         List<String> warnings = new ArrayList<>();
@@ -66,9 +69,15 @@ public final class DexNativeDeclarationInspector {
                     DexBackedDexFile dex = DexFileFactory.loadDexFile(temp, Opcodes.getDefault());
                     totalDexBytes += size;
                     for (ClassDef type : dex.getClasses()) {
+                        classesScanned++;
                         for (Method method : type.getMethods()) {
                             if (!AccessFlags.NATIVE.isSet(method.getAccessFlags())) continue;
                             nativeDeclarations++;
+                            if (AccessFlags.STATIC.isSet(method.getAccessFlags())) {
+                                staticNativeDeclarations++;
+                            } else {
+                                instanceNativeDeclarations++;
+                            }
                             if (samples.size() < MAX_DISPLAYED_DECLARATIONS) {
                                 samples.add(formatDeclaration(type.getType(), method));
                             }
@@ -89,7 +98,10 @@ public final class DexNativeDeclarationInspector {
         StringBuilder report = new StringBuilder();
         report.append("DEX files scanned: ").append(dexFiles)
                 .append("\nDEX bytes parsed: ").append(totalDexBytes)
+                .append("\nDEX classes scanned: ").append(classesScanned)
                 .append("\nNative Java declarations: ").append(nativeDeclarations)
+                .append("\nStatic native declarations: ").append(staticNativeDeclarations)
+                .append("\nInstance native declarations: ").append(instanceNativeDeclarations)
                 .append("\nDeclaration samples (class->method descriptor):");
         if (samples.isEmpty()) report.append("\nnone found");
         else for (String sample : samples) report.append("\n").append(sample);
