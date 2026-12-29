@@ -214,6 +214,7 @@ public final class ApkPatchInspector {
         NativePatchCompatibility.Result compatibility = NativePatchCompatibility.evaluate(
                 packageName, versionCode, hasArmv7, hasMinecraft,
                 detectedAbi, minecraftLibrarySha256, profile);
+        String dexDeclarations = DexNativeDeclarationInspector.inspect(apk);
 
         return "Offline APK inspection complete"
                 + "\nPackage: " + packageName
@@ -230,6 +231,7 @@ public final class ApkPatchInspector {
                 + "\nlibminecraftpe.so SHA-256: " + minecraftLibrarySha256
                 + "\nlibminecraftpe.so ELF ABI: " + minecraftElfAbi
                 + "\nlibminecraftpe.so symbol inventory: " + minecraftSymbols
+                + "\n" + dexDeclarations
                 + "\nFMOD library: " + hasFmod
                 + "\nNative libraries:\n" + (nativeLibraries.length() == 0 ? "none found" : nativeLibraries)
                 + "\nABI note: ELF class and machine were checked; folder names alone are not trusted."
