@@ -112,6 +112,12 @@ public final class MainActivity extends Activity {
         root.addView(actionCard("Inspect libminecraftpe.so", "Select a library for offline inspection", PANEL,
                 view -> chooseNativeLibraryForInspection()), nativeParams);
 
+        LinearLayout.LayoutParams bundleParams = matchWrap();
+        bundleParams.topMargin = dp(8);
+        root.addView(actionCard("Inspect native bundle ZIP",
+                "Scan .so libraries, verify ELF ABI, and safely extract verified files",
+                PANEL, view -> chooseNativeBundleForInspection()), bundleParams);
+
         LinearLayout.LayoutParams apkParams = matchWrap();
         apkParams.topMargin = dp(8);
         root.addView(actionCard("Inspect MCPE APK", "Offline APK inspection only", PANEL,
@@ -221,6 +227,13 @@ public final class MainActivity extends Activity {
         startActivityForResult(intent, 7102);
     }
 
+    private void chooseNativeBundleForInspection() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("application/zip");
+        startActivityForResult(intent, 7103);
+    }
+
     private void chooseApkForInspection() {
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
@@ -231,21 +244,24 @@ public final class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if ((requestCode == 7101 || requestCode == 7102)
+        if ((requestCode == 7101 || requestCode == 7102 || requestCode == 7103)
                 && resultCode == RESULT_OK && data != null && data.getData() != null) {
             boolean nativeLibrary = requestCode == 7102;
-            showDiagnostic(nativeLibrary
-                    ? "Inspecting native library offline…"
+            boolean nativeBundle = requestCode == 7103;
+            showDiagnostic(nativeBundle ? "Scanning native bundle ZIP and validating ELF files…"
+                    : nativeLibrary ? "Inspecting native library offline…"
                     : "Inspecting APK offline…");
             android.net.Uri selectedUri = data.getData();
             new Thread(() -> {
-                String report = nativeLibrary
+                String report = nativeBundle
+                        ? NativeLibraryBundleInspector.inspect(this, selectedUri)
+                        : nativeLibrary
                         ? ApkPatchInspector.inspectNativeLibrary(this, selectedUri)
                         : ApkPatchInspector.inspect(this, selectedUri);
                 runOnUiThread(() -> {
                     if (!isFinishing() && !isDestroyed()) showDiagnostic(report);
                 });
-            }, "astra-apk-inspector").start();
+            }, "astra-native-bundle-inspector").start();
         }
     }
 
