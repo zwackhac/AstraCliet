@@ -142,6 +142,9 @@ public final class ApkPatchInspector {
         StringBuilder nativeLibraries = new StringBuilder();
         boolean hasArmv7 = false;
         boolean hasArm64 = false;
+        int verifiedArmv7Libraries = 0;
+        int verifiedArm64Libraries = 0;
+        int invalidNativeHeaders = 0;
         boolean hasMinecraft = false;
         boolean hasFmod = false;
         String minecraftLibrarySha256 = "unavailable";
@@ -160,8 +163,20 @@ public final class ApkPatchInspector {
                 if (!entry.isDirectory() && name.startsWith("lib/") && name.endsWith(".so")) {
                     if (nativeLibraries.length() > 0) nativeLibraries.append("\n");
                     nativeLibraries.append(name).append(" (").append(entry.getSize()).append(" bytes)");
-                    if (name.startsWith("lib/armeabi-v7a/")) hasArmv7 = true;
-                    if (name.startsWith("lib/arm64-v8a/")) hasArm64 = true;
+                    // Verify ELF machine/class rather than trusting the ZIP folder name.
+                    try {
+                        ElfIdentityInspector.Identity libraryIdentity =
+                                ElfIdentityInspector.inspect(readElfHeader(zip, entry));
+                        if ("armeabi-v7a".equals(libraryIdentity.abi)) {
+                            hasArmv7 = true;
+                            verifiedArmv7Libraries++;
+                        } else if ("arm64-v8a".equals(libraryIdentity.abi)) {
+                            hasArm64 = true;
+                            verifiedArm64Libraries++;
+                        }
+                    } catch (Exception invalidHeader) {
+                        invalidNativeHeaders++;
+                    }
                     if (name.endsWith("/libminecraftpe.so")) {
                         hasMinecraft = true;
                         minecraftLibrarySha256 = hashEntry(zip, entry);
@@ -206,8 +221,11 @@ public final class ApkPatchInspector {
                 + "\nVersion code: " + versionCode
                 + "\nAPK SHA-256: " + sha256
                 + "\nZIP entries: " + entryCount
-                + "\nARMv7 libraries: " + hasArmv7
-                + "\nARM64 libraries: " + hasArm64
+                + "\nVerified ARMv7 ELF libraries: " + verifiedArmv7Libraries
+                + "\nVerified ARM64 ELF libraries: " + verifiedArm64Libraries
+                + "\nInvalid/unsupported native ELF headers: " + invalidNativeHeaders
+                + "\nARMv7 ABI present: " + hasArmv7
+                + "\nARM64 ABI present: " + hasArm64
                 + "\nlibminecraftpe.so: " + hasMinecraft
                 + "\nlibminecraftpe.so SHA-256: " + minecraftLibrarySha256
                 + "\nlibminecraftpe.so ELF ABI: " + minecraftElfAbi
