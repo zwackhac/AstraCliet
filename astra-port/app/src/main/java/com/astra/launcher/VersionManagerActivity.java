@@ -43,6 +43,7 @@ public final class VersionManagerActivity extends Activity {
 
         addButton(root, "REFRESH INSTALLED VERSION", v -> showInstalled(), 18);
         addButton(root, "INSPECT LOCAL APK", v -> chooseApk(), 8);
+        addButton(root, "INSPECT libminecraftpe.so", v -> chooseNativeLibrary(), 8);
         installButton = button("INSTALL SELECTED BEDROCK APK", v -> installSelectedApk());
         installButton.setVisibility(android.view.View.GONE);
         LinearLayout.LayoutParams installParams = params();
@@ -112,11 +113,27 @@ public final class VersionManagerActivity extends Activity {
         startActivityForResult(intent, 8201);
     }
 
+    private void chooseNativeLibrary() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*");
+        startActivityForResult(intent, 8202);
+    }
+
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode != 8201 || resultCode != RESULT_OK || data == null || data.getData() == null) return;
+        if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
         Uri uri = data.getData();
+        if (requestCode == 8202) {
+            report.setText("Inspecting selected native library…");
+            new Thread(() -> {
+                String output = ApkPatchInspector.inspectNativeLibrary(this, uri);
+                runOnUiThread(() -> report.setText(output));
+            }, "astra-native-library-inspector").start();
+            return;
+        }
+        if (requestCode != 8201) return;
         try {
             getContentResolver().takePersistableUriPermission(uri,
                     data.getFlags() & (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION));
