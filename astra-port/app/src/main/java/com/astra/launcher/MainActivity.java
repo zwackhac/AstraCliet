@@ -89,6 +89,11 @@ public final class MainActivity extends Activity {
         root.addView(actionCard("MODPE SCRIPT MANAGER", "Manage and inspect local scripts", PANEL_ALT,
                 view -> startActivity(new Intent(this, ScriptManagerActivity.class))), matchWrap());
 
+        LinearLayout.LayoutParams worldParams = matchWrap();
+        worldParams.topMargin = dp(8);
+        root.addView(actionCard("WORLD BACKUP / RESTORE", "Export worlds to ZIP and restore a separate copy", PANEL_ALT,
+                view -> startActivity(new Intent(this, WorldBackupActivity.class))), worldParams);
+
         LinearLayout.LayoutParams packParams = matchWrap();
         packParams.topMargin = dp(8);
         root.addView(actionCard("RESOURCE / BEHAVIOR PACKS", "Browse supported local pack tools", PANEL_ALT,
