@@ -60,11 +60,11 @@ public final class DexNativeDeclarationInspector {
                     continue;
                 }
 
-                totalDexBytes += size;
                 File temp = File.createTempFile("astra-dex-", ".dex");
                 try {
                     copyEntry(zip, entry, temp, size);
                     DexBackedDexFile dex = DexFileFactory.loadDexFile(temp, Opcodes.getDefault());
+                    totalDexBytes += size;
                     for (ClassDef type : dex.getClasses()) {
                         for (Method method : type.getMethods()) {
                             if (!AccessFlags.NATIVE.isSet(method.getAccessFlags())) continue;
