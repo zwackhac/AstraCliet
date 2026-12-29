@@ -302,8 +302,8 @@ public final class WorldBackupActivity extends Activity {
     }
 
     private void validateZipPath(String path) throws java.io.IOException {
-        if (path == null || path.isEmpty() || path.startsWith("/") || path.indexOf('\\\\') >= 0
-                || path.indexOf(':') >= 0 || path.indexOf('\\0') >= 0)
+        if (path == null || path.isEmpty() || path.startsWith("/") || path.contains("\\")
+                || path.indexOf(':') >= 0 || path.indexOf(0) >= 0)
             throw new java.io.IOException("Unsafe ZIP path rejected.");
         String checked = path.endsWith("/") ? path.substring(0, path.length() - 1) : path;
         if (checked.isEmpty()) throw new java.io.IOException("Empty ZIP path rejected.");
