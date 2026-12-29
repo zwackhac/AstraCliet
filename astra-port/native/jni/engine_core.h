@@ -16,6 +16,7 @@ private:
     EngineCore() = default;
     mutable std::mutex mutex_;
     bool initialized_ = false;
+    bool patchEngineSelfTestPassed_ = false;
 };
 
 }  // namespace astra
