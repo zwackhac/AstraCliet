@@ -232,6 +232,8 @@ public final class ApkPatchInspector {
                 + "\nlibminecraftpe.so symbol inventory: " + minecraftSymbols
                 + "\nFMOD library: " + hasFmod
                 + "\nNative libraries:\n" + (nativeLibraries.length() == 0 ? "none found" : nativeLibraries)
+                + "\nABI note: ELF class and machine were checked; folder names alone are not trusted."
+                + "\nRuntime note: ABI presence does not prove full game/device compatibility."
                 + "\nDevice ABIs: " + java.util.Arrays.toString(Build.SUPPORTED_ABIS)
                 + "\nProfile matched: " + compatibility.profileMatched
                 + "\nPatch compatibility: " + (compatibility.allowed ? "approved" : "BLOCKED")
