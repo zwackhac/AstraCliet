@@ -87,6 +87,9 @@ public final class WorldBackupActivity extends Activity {
             worldsTree = uri;
             getPreferences(MODE_PRIVATE).edit().putString(TREE, uri.toString()).apply();
             refreshWorlds();
+        } else if (request == SAVE_ZIP) {
+            if (selected < 0 || selected >= worlds.size()) { status.setText("Select a world again before backup."); return; }
+            new Thread(() -> writeBackup(uri), "astra-world-backup").start();
         } else if (request == PICK_ZIP) {
             if (worldsTree == null) { status.setText("Select the Minecraft worlds folder first."); return; }
             new Thread(() -> restoreZip(uri), "astra-world-restore").start();
