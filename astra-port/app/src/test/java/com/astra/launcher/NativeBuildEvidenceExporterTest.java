@@ -47,6 +47,30 @@ public final class NativeBuildEvidenceExporterTest {
         assertTrue(json.contains("\"symbols\":94239"));
     }
 
+    @Test public void exportsStructuredDexInventoryAndWarnings() {
+        String report = "DEX files scanned: 2\\n"
+                + "DEX bytes parsed: 4096\\n"
+                + "Native Java declarations: 1\\n"
+                + "Declaration samples (class->method descriptor):\\n"
+                + "Lcom/example/NativeBridge;->nativeInit(I)Z\\n"
+                + "DEX warnings:\\n"
+                + "classes3.dex: parse failed (Exception)\\n"
+                + "Note: declarations alone do not prove compatibility.";
+        String json = NativeBuildEvidenceExporter.toJson(report);
+        assertTrue(json.contains("\\"dex_inventory\\": {\\"files_scanned\\":2"));
+        assertTrue(json.contains("\\"bytes_parsed\\":4096"));
+        assertTrue(json.contains("\\"native_declarations\\":1"));
+        assertTrue(json.contains("Lcom/example/NativeBridge;->nativeInit(I)Z"));
+        assertTrue(json.contains("classes3.dex: parse failed (Exception)"));
+    }
+
+    @Test public void missingDexInventoryNumbersExportAsNull() {
+        String json = NativeBuildEvidenceExporter.toJson("Package: com.mojang.minecraftpe");
+        assertTrue(json.contains("\\"dex_inventory\\": {\\"files_scanned\\":null"));
+        assertTrue(json.contains("\\"bytes_parsed\\":null"));
+        assertTrue(json.contains("\\"native_declarations\\":null"));
+    }
+
     @Test public void exportsDeviceAbisAsArrayAndVersionCodeAsNumber() {
         String json = NativeBuildEvidenceExporter.toJson(REPORT);
         assertTrue(json.contains("\"device_abis\": [\"armeabi-v7a\",\"armeabi\"]"));
