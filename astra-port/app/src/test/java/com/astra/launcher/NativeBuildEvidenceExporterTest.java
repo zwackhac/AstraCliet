@@ -1,7 +1,6 @@
 package com.astra.launcher;
 
 import org.junit.Test;
-
 import static org.junit.Assert.*;
 
 public final class NativeBuildEvidenceExporterTest {
@@ -32,26 +31,35 @@ public final class NativeBuildEvidenceExporterTest {
             + "Compatibility reason: No reviewed native profile matches\n"
             + "Patch status: not patched; metadata only.";
 
-    @Test
-    public void exportsExactBuildIdentityAndHashes() {
+    @Test public void exportsExactBuildIdentityAndHashes() {
         String json = NativeBuildEvidenceExporter.toJson(REPORT);
         assertTrue(json.contains("\"package_name\": \"com.mojang.minecraftpe\""));
         assertTrue(json.contains("\"version_name\": \"1.26.71.1\""));
-        assertTrue(json.contains("\"version_code\": \"982607101\""));
+        assertTrue(json.contains("\"version_code\": 982607101"));
         assertTrue(json.contains("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"));
         assertTrue(json.contains("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"));
     }
 
-    @Test
-    public void exportsNativeLibraryInventoryAndSymbolCounts() {
+    @Test public void exportsNativeLibraryInventoryAndSymbolCounts() {
         String json = NativeBuildEvidenceExporter.toJson(REPORT);
         assertTrue(json.contains("\"native_library_inventory\": [{\"path\":\"lib/armeabi-v7a/libminecraftpe.so\",\"size_bytes\":231349184}"));
         assertTrue(json.contains("\"sections\":27"));
         assertTrue(json.contains("\"symbols\":94239"));
     }
 
-    @Test
-    public void evidenceAlwaysRemainsUnreviewedAndBlocked() {
+    @Test public void exportsDeviceAbisAsArrayAndVersionCodeAsNumber() {
+        String json = NativeBuildEvidenceExporter.toJson(REPORT);
+        assertTrue(json.contains("\"device_abis\": [\"armeabi-v7a\",\"armeabi\"]"));
+        assertTrue(json.contains("\"version_code\": 982607101"));
+    }
+
+    @Test public void missingTypedValuesExportAsNullOrEmptyArray() {
+        String json = NativeBuildEvidenceExporter.toJson("Package: com.mojang.minecraftpe");
+        assertTrue(json.contains("\"version_code\": null"));
+        assertTrue(json.contains("\"device_abis\": []"));
+    }
+
+    @Test public void evidenceAlwaysRemainsUnreviewedAndBlocked() {
         String json = NativeBuildEvidenceExporter.toJson(REPORT);
         assertTrue(json.contains("\"evidence_status\": \"UNREVIEWED\""));
         assertTrue(json.contains("\"patch_compatibility\": \"BLOCKED\""));
@@ -61,8 +69,7 @@ public final class NativeBuildEvidenceExporterTest {
         assertTrue(text.contains("No game process was modified"));
     }
 
-    @Test
-    public void escapesQuotesAndNewlinesInRawReport() {
+    @Test public void escapesQuotesAndNewlinesInRawReport() {
         String report = "Offline APK inspection complete\nCompatibility reason: quote \" and slash \\\\";
         String json = NativeBuildEvidenceExporter.toJson(report);
         assertTrue(json.contains("\\\""));
@@ -70,22 +77,7 @@ public final class NativeBuildEvidenceExporterTest {
         assertTrue(json.endsWith("\n"));
     }
 
-    @Test
-    public void exportsDeviceAbisAsJsonArrayAndVersionCodeAsNumber() {
-        String json = NativeBuildEvidenceExporter.toJson(REPORT);
-        assertTrue(json.contains("\\\"device_abis\\\": [\\\"armeabi-v7a\\\",\\\"armeabi\\\"]"));
-        assertTrue(json.contains("\\\"version_code\\\": 982607101"));
-    }
-
-    @Test
-    public void missingTypedValuesExportAsNullOrEmptyArray() {
-        String json = NativeBuildEvidenceExporter.toJson("Package: com.mojang.minecraftpe");
-        assertTrue(json.contains("\\\"version_code\\\": null"));
-        assertTrue(json.contains("\\\"device_abis\\\": []"));
-    }
-
-    @Test
-    public void returnsEmptyValueWhenFieldIsMissing() {
+    @Test public void returnsEmptyValueWhenFieldIsMissing() {
         assertEquals("", NativeBuildEvidenceExporter.value("No metadata", "Package"));
     }
 }
