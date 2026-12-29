@@ -36,12 +36,12 @@ public final class VersionManagerActivity extends Activity {
         scroll.addView(root);
 
         root.addView(label("VERSION MANAGER", 24, 0xFFF4F7FF, true));
-        TextView subtitle = label("Inspect installed and local Bedrock APK versions. Recent inspections stay on this device.", 13, 0xFFAAB6CC, false);
+        TextView subtitle = label("Installed MCBE data loads automatically. No APK file selection is needed for the installed-game scan.", 13, 0xFFAAB6CC, false);
         LinearLayout.LayoutParams sub = params();
         sub.topMargin = dp(6);
         root.addView(subtitle, sub);
 
-        addButton(root, "REFRESH INSTALLED VERSION", v -> showInstalled(), 18);
+        addButton(root, "REFRESH INSTALLED MCBE DATA", v -> inspectInstalledGame(), 18);
         addButton(root, "INSPECT INSTALLED MCBE APK", v -> inspectInstalledGame(), 8);
         addButton(root, "INSPECT LOCAL APK", v -> chooseApk(), 8);
         addButton(root, "INSPECT libminecraftpe.so", v -> chooseNativeLibrary(), 8);
@@ -52,7 +52,7 @@ public final class VersionManagerActivity extends Activity {
         root.addView(installButton, installParams);
         addButton(root, "CLEAR INSPECTION HISTORY", v -> {
             getSharedPreferences(PREFS, MODE_PRIVATE).edit().remove(HISTORY).apply();
-            showInstalled();
+            inspectInstalledGame();
         }, 8);
 
         report = label("Choose an action to inspect a game version.", 13, 0xFFDCE5F5, false);
@@ -71,7 +71,7 @@ public final class VersionManagerActivity extends Activity {
         root.addView(note, noteParams);
 
         setContentView(scroll);
-        showInstalled();
+        inspectInstalledGame();
     }
 
     private void showInstalled() {
