@@ -106,7 +106,7 @@ public final class DexNativeDeclarationInspector {
     }
 
     static boolean isDexEntry(String name) {
-        return name != null && name.matches("classes([2-9][0-9]*)?\\.dex|classes\\.dex");
+        return name != null && name.matches("classes(?:[2-9]|[1-9][0-9]+)\\.dex|classes\\.dex");
     }
 
     static String descriptor(String classDescriptor, String methodName,
