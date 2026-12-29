@@ -24,6 +24,8 @@ public final class MainActivity extends Activity {
     private TextView gameDetail;
     private TextView diagnosticsOutput;
     private View launchButton;
+    private String lastInspectionReport = "";
+    private String pendingEvidenceFormat = "json";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -123,6 +125,18 @@ public final class MainActivity extends Activity {
         root.addView(actionCard("Inspect MCPE APK", "Offline APK inspection only", PANEL,
                 view -> chooseApkForInspection()), apkParams);
 
+        LinearLayout.LayoutParams exportJsonParams = matchWrap();
+        exportJsonParams.topMargin = dp(8);
+        root.addView(actionCard("Export build evidence (JSON)",
+                "Save structured metadata, hashes, ABI and review status",
+                PANEL_ALT, view -> exportEvidence("json")), exportJsonParams);
+
+        LinearLayout.LayoutParams exportTextParams = matchWrap();
+        exportTextParams.topMargin = dp(8);
+        root.addView(actionCard("Export build evidence (TXT)",
+                "Save a readable copy of the latest inspection report",
+                PANEL_ALT, view -> exportEvidence("txt")), exportTextParams);
+
         diagnosticsOutput = text("Diagnostics reports will appear here when requested.", 11, MUTED, false);
         diagnosticsOutput.setPadding(dp(12), dp(10), dp(12), dp(10));
         diagnosticsOutput.setBackground(round(PANEL, 12));
@@ -215,7 +229,10 @@ public final class MainActivity extends Activity {
         new Thread(() -> {
             String report = ApkPatchInspector.inspectInstalled(this, MINECRAFT_PACKAGE);
             runOnUiThread(() -> {
-                if (!isFinishing() && !isDestroyed()) showDiagnostic(report);
+                if (!isFinishing() && !isDestroyed()) {
+                    lastInspectionReport = report;
+                    showDiagnostic(report);
+                }
             });
         }, "astra-installed-mcbe-inspector").start();
     }
@@ -244,6 +261,11 @@ public final class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if ((requestCode == 7104 || requestCode == 7105)
+                && resultCode == RESULT_OK && data != null && data.getData() != null) {
+            saveEvidence(data.getData());
+            return;
+        }
         if ((requestCode == 7101 || requestCode == 7102 || requestCode == 7103)
                 && resultCode == RESULT_OK && data != null && data.getData() != null) {
             boolean nativeLibrary = requestCode == 7102;
@@ -259,10 +281,58 @@ public final class MainActivity extends Activity {
                         ? ApkPatchInspector.inspectNativeLibrary(this, selectedUri)
                         : ApkPatchInspector.inspect(this, selectedUri);
                 runOnUiThread(() -> {
-                    if (!isFinishing() && !isDestroyed()) showDiagnostic(report);
+                    if (!isFinishing() && !isDestroyed()) {
+                        lastInspectionReport = report;
+                        showDiagnostic(report);
+                    }
                 });
             }, "astra-native-bundle-inspector").start();
         }
+    }
+
+    private void exportEvidence(String format) {
+        if (lastInspectionReport == null || lastInspectionReport.trim().isEmpty()) {
+            showDiagnostic("No completed inspection report is available to export yet.");
+            return;
+        }
+        pendingEvidenceFormat = "txt".equals(format) ? "txt" : "json";
+        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("txt".equals(pendingEvidenceFormat) ? "text/plain" : "application/json");
+        String version = NativeBuildEvidenceExporter.value(lastInspectionReport, "Version");
+        String safeVersion = version.replaceAll("[^A-Za-z0-9._-]", "_");
+        intent.putExtra(Intent.EXTRA_TITLE, "astra-build-evidence-" + safeVersion
+                + ("txt".equals(pendingEvidenceFormat) ? ".txt" : ".json"));
+        startActivityForResult(intent, "txt".equals(pendingEvidenceFormat) ? 7105 : 7104);
+    }
+
+    private void saveEvidence(android.net.Uri destination) {
+        final String report = lastInspectionReport;
+        final String format = pendingEvidenceFormat;
+        if (report == null || report.trim().isEmpty()) {
+            showDiagnostic("No completed inspection report is available to export.");
+            return;
+        }
+        showDiagnostic("Saving build evidence…");
+        new Thread(() -> {
+            String result;
+            try (java.io.OutputStream output = getContentResolver().openOutputStream(destination)) {
+                if (output == null) throw new IllegalStateException("Cannot open destination document");
+                String content = "txt".equals(format)
+                        ? NativeBuildEvidenceExporter.toText(report)
+                        : NativeBuildEvidenceExporter.toJson(report);
+                output.write(content.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                result = "Build evidence exported successfully.\nFormat: "
+                        + format.toUpperCase(java.util.Locale.ROOT);
+            } catch (Exception exception) {
+                result = "Evidence export failed: " + exception.getClass().getSimpleName()
+                        + " — " + (exception.getMessage() == null ? "unknown error" : exception.getMessage());
+            }
+            final String message = result;
+            runOnUiThread(() -> {
+                if (!isFinishing() && !isDestroyed()) showDiagnostic(message);
+            });
+        }, "astra-evidence-export").start();
     }
 
     private void launchMinecraft() {
