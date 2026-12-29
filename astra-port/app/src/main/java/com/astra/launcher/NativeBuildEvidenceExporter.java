@@ -147,7 +147,10 @@ public final class NativeBuildEvidenceExporter {
     private static String dexInventory(String report) {
         String files = value(report, "DEX files scanned");
         String bytes = value(report, "DEX bytes parsed");
+        String classes = value(report, "DEX classes scanned");
         String declarations = value(report, "Native Java declarations");
+        String staticDeclarations = value(report, "Static native declarations");
+        String instanceDeclarations = value(report, "Instance native declarations");
         List<String> samples = new ArrayList<>();
         List<String> warnings = new ArrayList<>();
         boolean inSamples = false;
