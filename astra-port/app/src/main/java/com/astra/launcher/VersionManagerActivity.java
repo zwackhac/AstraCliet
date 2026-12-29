@@ -137,10 +137,13 @@ public final class VersionManagerActivity extends Activity {
                     String version = info.versionName == null ? "unknown" : info.versionName;
                     saveInspection(info.packageName, version, code);
                     String comparison = compareWithInstalled(info.packageName, version, code);
+                    String nativeReport = ApkPatchInspector.inspect(this, uri);
                     result = "SELECTED APK\n\nPackage: " + info.packageName
                             + "\nVersion: " + version
                             + "\nVersion code: " + code + "\n\n"
                             + comparison
+                            + "\n\nARMv7 NATIVE COMPATIBILITY CHECK\n"
+                            + nativeReport
                             + "\n\nInspection saved to local history.";
                 }
             } catch (Exception e) {
