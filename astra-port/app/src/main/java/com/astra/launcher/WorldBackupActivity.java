@@ -158,10 +158,11 @@ public final class WorldBackupActivity extends Activity {
     }
 
     private void restoreZip(Uri source) {
+        DocumentFile dest = null;
         try {
             DocumentFile root = DocumentFile.fromTreeUri(this, worldsTree);
             String base = "Restored-" + System.currentTimeMillis();
-            DocumentFile dest = root.createDirectory(base);
+            dest = root.createDirectory(base);
             if (dest == null) throw new java.io.IOException("Cannot create a new world folder in the selected location.");
             long total = 0;
             try (InputStream raw = getContentResolver().openInputStream(source);
@@ -198,8 +199,14 @@ public final class WorldBackupActivity extends Activity {
                     zip.closeEntry();
                 }
             }
+            DocumentFile level = dest.findFile("level.dat");
+            if (level == null || !level.isFile()) throw new java.io.IOException("ZIP is not a world backup: level.dat is missing at the archive root.");
             runOnUiThread(() -> { status.setText("Restore finished in folder: " + base + ". Check the game before deleting any backup."); refreshWorlds(); });
-        } catch (Exception e) { runOnUiThread(() -> status.setText("Restore failed: " + e.getMessage())); }
+        } catch (Exception e) {
+            if (dest != null) dest.delete();
+            final String message = e.getMessage();
+            runOnUiThread(() -> status.setText("Restore failed: " + message));
+        }
     }
 
     private String safeName(String name) {
