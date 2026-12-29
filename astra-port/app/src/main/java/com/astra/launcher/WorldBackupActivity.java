@@ -13,6 +13,8 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
@@ -165,6 +167,7 @@ public final class WorldBackupActivity extends Activity {
             dest = root.createDirectory(base);
             if (dest == null) throw new java.io.IOException("Cannot create a new world folder in the selected location.");
             long total = 0;
+            Set<String> seenEntries = new HashSet<>();
             try (InputStream raw = getContentResolver().openInputStream(source);
                  ZipInputStream zip = new ZipInputStream(raw)) {
                 if (raw == null) throw new java.io.IOException("Cannot read ZIP.");
@@ -206,6 +209,18 @@ public final class WorldBackupActivity extends Activity {
             if (dest != null) dest.delete();
             final String message = e.getMessage();
             runOnUiThread(() -> status.setText("Restore failed: " + message));
+        }
+    }
+
+    private void validateZipPath(String path) throws java.io.IOException {
+        if (path == null || path.isEmpty() || path.startsWith("/") || path.startsWith("\\\\")
+                || path.contains("\\\\") || path.indexOf(':') >= 0 || path.indexOf('\0') >= 0)
+            throw new java.io.IOException("Unsafe ZIP path rejected.");
+        String checked = path.endsWith("/") ? path.substring(0, path.length() - 1) : path;
+        if (checked.isEmpty()) throw new java.io.IOException("Empty ZIP path rejected.");
+        for (String part : checked.split("/", -1)) {
+            if (part.isEmpty() || part.equals(".") || part.equals(".."))
+                throw new java.io.IOException("Unsafe ZIP path component rejected.");
         }
     }
 
