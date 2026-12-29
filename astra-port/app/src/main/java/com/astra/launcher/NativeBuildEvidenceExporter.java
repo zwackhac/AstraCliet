@@ -76,6 +76,8 @@ public final class NativeBuildEvidenceExporter {
                     .append(jsonValue(field.getKey(), field.getValue()));
         }
         json.append("\n  },");
+        json.append("\n  },");
+        json.append("\n  \"device_abis\": ").append(stringArray(value(source, "Device ABIs"))).append(",");
         json.append("\n  \"native_library_inventory\": ")
                 .append(nativeLibraries(source)).append(",");
         json.append("\n  \"symbol_inventory_summary\": ")
@@ -100,7 +102,26 @@ public final class NativeBuildEvidenceExporter {
             if ("false".equalsIgnoreCase(value)) return "false";
             return "null";
         }
+        if ("version_code".equals(key)) {
+            try { return String.valueOf(Long.parseLong(value)); }
+            catch (Exception ignored) { return "null"; }
+        }
         return quote(value);
+    }
+
+    private static String stringArray(String value) {
+        if (value == null) return "[]";
+        String trimmed = value.trim();
+        if (trimmed.length() < 2 || trimmed.charAt(0) != '['
+                || trimmed.charAt(trimmed.length() - 1) != ']') return "[]";
+        String body = trimmed.substring(1, trimmed.length() - 1).trim();
+        if (body.isEmpty()) return "[]";
+        List<String> values = new ArrayList<>();
+        for (String item : body.split(",")) {
+            String entry = item.trim();
+            if (!entry.isEmpty()) values.add(quote(entry));
+        }
+        return "[" + join(values) + "]";
     }
 
     private static String nativeLibraries(String report) {

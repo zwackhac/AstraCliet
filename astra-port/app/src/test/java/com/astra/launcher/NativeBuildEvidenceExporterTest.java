@@ -71,6 +71,20 @@ public final class NativeBuildEvidenceExporterTest {
     }
 
     @Test
+    public void exportsDeviceAbisAsJsonArrayAndVersionCodeAsNumber() {
+        String json = NativeBuildEvidenceExporter.toJson(REPORT);
+        assertTrue(json.contains("\\\"device_abis\\\": [\\\"armeabi-v7a\\\",\\\"armeabi\\\"]"));
+        assertTrue(json.contains("\\\"version_code\\\": 982607101"));
+    }
+
+    @Test
+    public void missingTypedValuesExportAsNullOrEmptyArray() {
+        String json = NativeBuildEvidenceExporter.toJson("Package: com.mojang.minecraftpe");
+        assertTrue(json.contains("\\\"version_code\\\": null"));
+        assertTrue(json.contains("\\\"device_abis\\\": []"));
+    }
+
+    @Test
     public void returnsEmptyValueWhenFieldIsMissing() {
         assertEquals("", NativeBuildEvidenceExporter.value("No metadata", "Package"));
     }
