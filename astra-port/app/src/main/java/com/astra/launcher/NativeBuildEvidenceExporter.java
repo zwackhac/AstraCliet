@@ -80,6 +80,7 @@ public final class NativeBuildEvidenceExporter {
                 .append(nativeLibraries(source)).append(",");
         json.append("\n  \"symbol_inventory_summary\": ")
                 .append(symbolSummary(value(source, "libminecraftpe.so symbol inventory"))).append(",");
+        json.append("\n  \"dex_inventory\": ").append(dexInventory(source)).append(",");
         json.append("\n  \"raw_report\": ").append(quote(source));
         json.append("\n}\n");
         return json.toString();
@@ -141,6 +142,45 @@ public final class NativeBuildEvidenceExporter {
             }
         }
         return "[" + join(entries) + "]";
+    }
+
+    private static String dexInventory(String report) {
+        String files = value(report, "DEX files scanned");
+        String bytes = value(report, "DEX bytes parsed");
+        String declarations = value(report, "Native Java declarations");
+        List<String> samples = new ArrayList<>();
+        List<String> warnings = new ArrayList<>();
+        boolean inSamples = false;
+        boolean inWarnings = false;
+        for (String line : (report == null ? "" : report).split("\\r?\\n")) {
+            if (line.startsWith("Declaration samples (")) {
+                inSamples = true;
+                inWarnings = false;
+                continue;
+            }
+            if ("DEX warnings:".equals(line)) {
+                inSamples = false;
+                inWarnings = true;
+                continue;
+            }
+            if (line.startsWith("Note:")) {
+                inSamples = false;
+                inWarnings = false;
+            }
+            if (inSamples && !line.isEmpty() && !"none found".equals(line)
+                    && !line.startsWith("… ")) samples.add(quote(line));
+            if (inWarnings && !line.isEmpty()) warnings.add(quote(line));
+        }
+        return "{\\"files_scanned\\":" + numberOrNull(files)
+                + ",\\"bytes_parsed\\":" + numberOrNull(bytes)
+                + ",\\"native_declarations\\":" + numberOrNull(declarations)
+                + ",\\"samples\\":[" + join(samples) + "]"
+                + ",\\"warnings\\":[" + join(warnings) + "]}";
+    }
+
+    private static String numberOrNull(String value) {
+        try { return String.valueOf(Long.parseLong(value)); }
+        catch (Exception ignored) { return "null"; }
     }
 
     private static String symbolSummary(String value) {
