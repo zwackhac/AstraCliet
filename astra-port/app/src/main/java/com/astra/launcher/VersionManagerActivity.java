@@ -17,6 +17,7 @@ public final class VersionManagerActivity extends Activity {
     private static final String GAME_PACKAGE = "com.mojang.minecraftpe";
     private static final String PREFS = "astra_version_manager";
     private static final String HISTORY = "inspection_history";
+    private static final long MAX_APK_BYTES = 512L * 1024L * 1024L;
     private TextView report;
 
     @Override
@@ -119,7 +120,14 @@ public final class VersionManagerActivity extends Activity {
                     if (in == null) throw new java.io.IOException("Unable to open selected document.");
                     byte[] buffer = new byte[8192];
                     int count;
-                    while ((count = in.read(buffer)) != -1) out.write(buffer, 0, count);
+                    long total = 0;
+                    while ((count = in.read(buffer)) != -1) {
+                        total += count;
+                        if (total > MAX_APK_BYTES) {
+                            throw new java.io.IOException("APK exceeds the 512 MiB inspection limit.");
+                        }
+                        out.write(buffer, 0, count);
+                    }
                 }
                 PackageInfo info = getPackageManager().getPackageArchiveInfo(tempPath, 0);
                 if (info == null) {
@@ -128,12 +136,11 @@ public final class VersionManagerActivity extends Activity {
                     long code = android.os.Build.VERSION.SDK_INT >= 28 ? info.getLongVersionCode() : info.versionCode;
                     String version = info.versionName == null ? "unknown" : info.versionName;
                     saveInspection(info.packageName, version, code);
+                    String comparison = compareWithInstalled(info.packageName, version, code);
                     result = "SELECTED APK\n\nPackage: " + info.packageName
                             + "\nVersion: " + version
                             + "\nVersion code: " + code + "\n\n"
-                            + (GAME_PACKAGE.equals(info.packageName)
-                                ? "Package matches Minecraft Bedrock."
-                                : "Warning: package does not match Minecraft Bedrock.")
+                            + comparison
                             + "\n\nInspection saved to local history.";
                 }
             } catch (Exception e) {
@@ -144,6 +151,25 @@ public final class VersionManagerActivity extends Activity {
             final String output = result;
             runOnUiThread(() -> report.setText(output));
         }, "astra-version-inspector").start();
+    }
+
+    private String compareWithInstalled(String packageName, String version, long code) {
+        if (!GAME_PACKAGE.equals(packageName)) {
+            return "Compatibility: package name does not match Minecraft Bedrock.";
+        }
+        try {
+            PackageInfo installed = getPackageManager().getPackageInfo(GAME_PACKAGE, 0);
+            long installedCode = android.os.Build.VERSION.SDK_INT >= 28
+                    ? installed.getLongVersionCode() : installed.versionCode;
+            String installedVersion = installed.versionName == null ? "unknown" : installed.versionName;
+            if (code == installedCode && version.equals(installedVersion)) {
+                return "Version comparison: same package and version as the installed game.";
+            }
+            return "Version comparison: same package, but different version from installed game."
+                    + "\nInstalled: " + installedVersion + " (" + installedCode + ")";
+        } catch (PackageManager.NameNotFoundException e) {
+            return "Package matches Minecraft Bedrock; no installed game version is available to compare.";
+        }
     }
 
     private JSONArray readHistory() {
