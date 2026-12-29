@@ -17,6 +17,7 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/astra_file_paths" />
         </provider>
+        <activity android:name=".VersionManagerActivity" android:exported="false" android:screenOrientation="portrait" />
         <activity android:name=".PackManagerActivity" android:exported="false"
             android:screenOrientation="landscape" />
         <activity android:name=".ScriptManagerActivity" android:exported="false"
