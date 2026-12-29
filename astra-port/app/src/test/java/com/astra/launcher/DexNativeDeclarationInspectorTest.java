@@ -22,6 +22,7 @@ public class DexNativeDeclarationInspectorTest {
         assertTrue(DexNativeDeclarationInspector.isDexEntry("classes.dex"));
         assertTrue(DexNativeDeclarationInspector.isDexEntry("classes2.dex"));
         assertTrue(DexNativeDeclarationInspector.isDexEntry("classes10.dex"));
+        assertTrue(DexNativeDeclarationInspector.isDexEntry("classes100.dex"));
     }
 
     @Test
