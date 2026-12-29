@@ -228,8 +228,8 @@ public final class WorldBackupActivity extends Activity {
             if (level == null || !level.isFile())
                 throw new java.io.IOException("ZIP is not a world backup: level.dat is missing at the world root.");
             runOnUiThread(() -> {
-                status.setText("Restore finished in folder: " + base + ". Check the game before deleting any backup.");
                 refreshWorlds();
+                status.setText("Restore finished in folder: " + base + ". Check the game before deleting any backup.");
             });
         } catch (Exception e) {
             boolean cleaned = dest == null || deleteTree(dest);
