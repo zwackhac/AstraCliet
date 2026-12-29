@@ -8,6 +8,6 @@
 - This update does not add native Minecraft injection, binary patching, or verified MCBE 26.70/26.71 runtime compatibility.
 
 - World Backup / Restore is available from the launcher home screen and uses Android's Storage Access Framework; the user must select the Minecraft `minecraftWorlds` folder.
-- World backups are exported as ZIP files. Restore accepts ZIP-based `.zip` and `.mcworld` files, including archives with one enclosing world folder, and creates a separate destination instead of overwriting an existing world.
-- Restore rejects unsafe or duplicate archive paths, validates `level.dat`, limits uncompressed restore data to 1 GiB and archive entries to 50,000, and attempts to clean up a failed import.
+- World backups are exported as ZIP files only after checking that the selected source contains a root `level.dat`; the generated archive is then reopened and verified before ASTRA reports success. Failed partial ZIPs are deleted when the document provider permits it.
+- Backup and restore enforce matching limits of 1 GiB uncompressed data and 50,000 archive entries. Backup rejects duplicate output paths caused by filename normalization. Restore accepts `.zip` and `.mcworld` archives, including one enclosing world folder, creates a separate destination instead of overwriting, rejects unsafe or duplicate paths, validates `level.dat`, and attempts to clean up a failed import.
 - APK installation remains user-confirmed through Android's package installer; ASTRA does not bypass Android install restrictions or guarantee downgrades or side-by-side game versions.
