@@ -42,6 +42,7 @@ public final class VersionManagerActivity extends Activity {
         root.addView(subtitle, sub);
 
         addButton(root, "REFRESH INSTALLED VERSION", v -> showInstalled(), 18);
+        addButton(root, "INSPECT INSTALLED MCBE APK", v -> inspectInstalledGame(), 8);
         addButton(root, "INSPECT LOCAL APK", v -> chooseApk(), 8);
         addButton(root, "INSPECT libminecraftpe.so", v -> chooseNativeLibrary(), 8);
         installButton = button("INSTALL SELECTED BEDROCK APK", v -> installSelectedApk());
@@ -104,6 +105,15 @@ public final class VersionManagerActivity extends Activity {
             }
         }
         report.setText(text.toString());
+    }
+
+    private void inspectInstalledGame() {
+        report.setText("Inspecting installed Minecraft Bedrock APK…");
+        installButton.setVisibility(android.view.View.GONE);
+        new Thread(() -> {
+            String output = ApkPatchInspector.inspectInstalled(this, GAME_PACKAGE);
+            runOnUiThread(() -> report.setText(output));
+        }, "astra-installed-apk-inspector").start();
     }
 
     private void chooseApk() {
