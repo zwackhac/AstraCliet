@@ -179,9 +179,23 @@ public final class MainActivity extends Activity {
             }
             DocumentFile[] entries = root.listFiles();
             if (entries == null) entries = new DocumentFile[0];
-            int shown = 0;
+            java.util.ArrayList<DocumentFile> worlds = new java.util.ArrayList<>();
             for (DocumentFile entry : entries) {
-                if (!entry.isDirectory()) continue;
+                if (entry != null && entry.isDirectory()
+                        && entry.findFile("level.dat") != null) {
+                    worlds.add(entry);
+                }
+            }
+            java.util.Collections.sort(worlds, new java.util.Comparator<DocumentFile>() {
+                @Override
+                public int compare(DocumentFile left, DocumentFile right) {
+                    return Long.compare(right.lastModified(), left.lastModified());
+                }
+            });
+            int totalWorlds = worlds.size();
+            int shown = Math.min(totalWorlds, 4);
+            for (int i = 0; i < shown; i++) {
+                DocumentFile entry = worlds.get(i);
                 String name = entry.getName();
                 if (name == null || name.trim().isEmpty()) name = "Unnamed world";
                 LinearLayout card = panel(PANEL);
@@ -192,7 +206,7 @@ public final class MainActivity extends Activity {
                 LinearLayout details = new LinearLayout(this);
                 details.setOrientation(LinearLayout.VERTICAL);
                 details.addView(text(name, 12, TEXT, true), matchWrap());
-                details.addView(text("World folder", 9, MUTED, false), matchWrap());
+                details.addView(text("Minecraft world", 9, MUTED, false), matchWrap());
                 card.addView(details, new LinearLayout.LayoutParams(0, -2, 1));
                 card.addView(text("OPEN  →", 9, ACCENT, true), wrap());
                 card.setClickable(true);
@@ -202,14 +216,12 @@ public final class MainActivity extends Activity {
                 LinearLayout.LayoutParams cp = matchWrap();
                 cp.bottomMargin = dp(6);
                 recentWorldsContainer.addView(card, cp);
-                shown++;
-                if (shown >= 4) break;
             }
-            if (shown == 0) {
-                addWorldLibraryMessage("No world folders found",
-                        "Check that the selected folder is the Minecraft minecraftWorlds directory.");
-            } else if (entries.length > shown) {
-                addWorldLibraryMessage("Showing " + shown + " world folders",
+            if (totalWorlds == 0) {
+                addWorldLibraryMessage("No Minecraft worlds found",
+                        "Only folders containing level.dat are listed. Check the selected minecraftWorlds folder.");
+            } else if (totalWorlds > shown) {
+                addWorldLibraryMessage("Showing " + shown + " of " + totalWorlds + " worlds",
                         "Open World Backup to browse the complete list.");
             }
         } catch (SecurityException | IllegalStateException error) {
