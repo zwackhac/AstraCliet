@@ -237,7 +237,9 @@ public final class ApkPatchInspector {
                 + "\nABI note: ELF class and machine were checked; folder names alone are not trusted."
                 + "\nRuntime note: ABI presence does not prove full game/device compatibility."
                 + "\nDevice ABIs: " + java.util.Arrays.toString(Build.SUPPORTED_ABIS)
+                + "\nCompatibility status code: " + compatibility.statusCode
                 + "\nProfile matched: " + compatibility.profileMatched
+                + "\nRuntime adapter approved: " + compatibility.runtimeAdapterApproved
                 + "\nPatch compatibility: " + (compatibility.allowed ? "approved" : "BLOCKED")
                 + "\nCompatibility reason: " + compatibility.reason
                 + "\nPatch status: not patched; this is metadata and library inventory only.";
