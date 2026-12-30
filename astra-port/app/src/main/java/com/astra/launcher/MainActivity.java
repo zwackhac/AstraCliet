@@ -10,6 +10,7 @@ import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import androidx.documentfile.provider.DocumentFile;
 
 public final class MainActivity extends Activity {
     private static final String MINECRAFT_PACKAGE = "com.mojang.minecraftpe";
@@ -25,6 +26,7 @@ public final class MainActivity extends Activity {
     private TextView gameStatus;
     private TextView gameDetail;
     private TextView diagnosticsOutput;
+    private LinearLayout recentWorldsContainer;
     private View launchButton;
     private String lastInspectionReport = "";
     private String pendingEvidenceFormat = "json";
@@ -116,17 +118,10 @@ public final class MainActivity extends Activity {
         quick.addView(actionCard("▤  Reports", "Export evidence", PANEL_ALT, v -> exportEvidence("json")), new LinearLayout.LayoutParams(0, dp(76), 1));
 
         section(content, "LIBRARY", "Recent worlds");
-        LinearLayout recent = panel(PANEL); recent.setOrientation(LinearLayout.HORIZONTAL); recent.setGravity(Gravity.CENTER_VERTICAL);
-        recent.addView(text("◈", 24, ACCENT, true), new LinearLayout.LayoutParams(dp(42), -2));
-        LinearLayout recentInfo = new LinearLayout(this); recentInfo.setOrientation(LinearLayout.VERTICAL);
-        recentInfo.addView(text("World library", 13, TEXT, true), matchWrap());
-        TextView hint = text("Connect your minecraftWorlds folder to view and back up worlds.", 10, MUTED, false);
-        LinearLayout.LayoutParams hintp = matchWrap(); hintp.topMargin = dp(3); recentInfo.addView(hint, hintp);
-        recent.addView(recentInfo, new LinearLayout.LayoutParams(0, -2, 1));
-        recent.addView(text("OPEN  →", 9, ACCENT, true), wrap());
-        recent.setClickable(true); recent.setFocusable(true);
-        recent.setOnClickListener(v -> startActivity(new Intent(this, WorldBackupActivity.class)));
-        content.addView(recent, matchWrap());
+        recentWorldsContainer = new LinearLayout(this);
+        recentWorldsContainer.setOrientation(LinearLayout.VERTICAL);
+        content.addView(recentWorldsContainer, matchWrap());
+        refreshRecentWorlds();
 
         section(content, "TOOLS", "Inspection & reports");
         LinearLayout tools = new LinearLayout(this); tools.setOrientation(LinearLayout.HORIZONTAL);
@@ -161,6 +156,80 @@ public final class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         refreshInstallState();
+        refreshRecentWorlds();
+    }
+
+    private void refreshRecentWorlds() {
+        if (recentWorldsContainer == null) return;
+        recentWorldsContainer.removeAllViews();
+        android.content.SharedPreferences prefs =
+                getSharedPreferences("astra_world_backup", MODE_PRIVATE);
+        String savedTree = prefs.getString("worlds_tree", null);
+        if (savedTree == null || savedTree.trim().isEmpty()) {
+            addWorldLibraryMessage("World library not connected",
+                    "Open World Backup and select your minecraftWorlds folder.");
+            return;
+        }
+        try {
+            DocumentFile root = DocumentFile.fromTreeUri(this, android.net.Uri.parse(savedTree));
+            if (root == null || !root.isDirectory()) {
+                addWorldLibraryMessage("World folder unavailable",
+                        "Select the minecraftWorlds folder again in World Backup.");
+                return;
+            }
+            DocumentFile[] entries = root.listFiles();
+            int shown = 0;
+            for (DocumentFile entry : entries) {
+                if (!entry.isDirectory()) continue;
+                String name = entry.getName();
+                if (name == null || name.trim().isEmpty()) name = "Unnamed world";
+                LinearLayout card = panel(PANEL);
+                card.setOrientation(LinearLayout.HORIZONTAL);
+                card.setGravity(Gravity.CENTER_VERTICAL);
+                TextView symbol = text("◈", 20, ACCENT, true);
+                card.addView(symbol, new LinearLayout.LayoutParams(dp(36), -2));
+                LinearLayout details = new LinearLayout(this);
+                details.setOrientation(LinearLayout.VERTICAL);
+                details.addView(text(name, 12, TEXT, true), matchWrap());
+                details.addView(text("World folder", 9, MUTED, false), matchWrap());
+                card.addView(details, new LinearLayout.LayoutParams(0, -2, 1));
+                card.addView(text("OPEN  →", 9, ACCENT, true), wrap());
+                card.setClickable(true);
+                card.setFocusable(true);
+                card.setOnClickListener(v ->
+                        startActivity(new Intent(this, WorldBackupActivity.class)));
+                LinearLayout.LayoutParams cp = matchWrap();
+                cp.bottomMargin = dp(6);
+                recentWorldsContainer.addView(card, cp);
+                shown++;
+                if (shown >= 4) break;
+            }
+            if (shown == 0) {
+                addWorldLibraryMessage("No world folders found",
+                        "Check that the selected folder is the Minecraft minecraftWorlds directory.");
+            } else if (entries.length > shown) {
+                addWorldLibraryMessage("Showing " + shown + " world folders",
+                        "Open World Backup to browse the complete list.");
+            }
+        } catch (SecurityException | IllegalStateException error) {
+            addWorldLibraryMessage("World folder access expired",
+                    "Select the minecraftWorlds folder again in World Backup.");
+        }
+    }
+
+    private void addWorldLibraryMessage(String title, String detail) {
+        LinearLayout card = panel(PANEL);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.addView(text(title, 12, TEXT, true), matchWrap());
+        TextView description = text(detail, 10, MUTED, false);
+        LinearLayout.LayoutParams dp = matchWrap();
+        dp.topMargin = dp(4);
+        card.addView(description, dp);
+        card.setClickable(true);
+        card.setFocusable(true);
+        card.setOnClickListener(v ->
+                startActivity(new Intent(this, WorldBackupActivity.class)));
+        recentWorldsContainer.addView(card, matchWrap());
     }
 
     private void section(LinearLayout root, String eyebrow, String heading) {
