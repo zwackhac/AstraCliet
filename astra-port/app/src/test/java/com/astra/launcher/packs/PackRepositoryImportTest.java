@@ -116,6 +116,50 @@ public final class PackRepositoryImportTest {
     }
 
     @Test
+    public void rejectsDuplicateAndConflictingArchiveEntries() throws Exception {
+        PackRepository repository = new PackRepository(
+                new File(temporaryFolder.getRoot(), "conflicts"));
+
+        ByteArrayOutputStream duplicateBytes = new ByteArrayOutputStream();
+        try (ZipOutputStream zip = new ZipOutputStream(duplicateBytes)) {
+            zip.putNextEntry(new ZipEntry("manifest.json"));
+            zip.write(manifest("First", "resources").getBytes(StandardCharsets.UTF_8));
+            zip.closeEntry();
+            zip.putNextEntry(new ZipEntry("manifest.json"));
+            zip.write(manifest("Second", "resources").getBytes(StandardCharsets.UTF_8));
+            zip.closeEntry();
+        }
+        try {
+            repository.importArchive("duplicate.mcpack",
+                    new ByteArrayInputStream(duplicateBytes.toByteArray()));
+            fail("Duplicate ZIP entries must be rejected");
+        } catch (IOException expected) {
+            assertTrue(expected.getMessage().contains("Unsafe or conflicting"));
+        }
+
+        ByteArrayOutputStream collisionBytes = new ByteArrayOutputStream();
+        try (ZipOutputStream zip = new ZipOutputStream(collisionBytes)) {
+            zip.putNextEntry(new ZipEntry("folder/child.txt"));
+            zip.write("child".getBytes(StandardCharsets.UTF_8));
+            zip.closeEntry();
+            zip.putNextEntry(new ZipEntry("folder"));
+            zip.write("not a directory".getBytes(StandardCharsets.UTF_8));
+            zip.closeEntry();
+            zip.putNextEntry(new ZipEntry("manifest.json"));
+            zip.write(manifest("Collision", "resources").getBytes(StandardCharsets.UTF_8));
+            zip.closeEntry();
+        }
+        try {
+            repository.importArchive("collision.mcpack",
+                    new ByteArrayInputStream(collisionBytes.toByteArray()));
+            fail("File/directory collisions must be rejected");
+        } catch (IOException expected) {
+            assertTrue(expected.getMessage().contains("Unsafe or conflicting"));
+        }
+        assertTrue(repository.list().isEmpty());
+    }
+
+    @Test
     public void rejectsArchiveWithTraversalEntry() throws Exception {
         PackRepository repository = new PackRepository(new File(temporaryFolder.getRoot(), "unsafe"));
         try {
