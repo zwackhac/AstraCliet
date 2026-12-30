@@ -40,7 +40,9 @@ android {
 
 dependencies {
     implementation("org.mozilla:rhino:1.9.2")
+    implementation("org.smali:dexlib2:2.5.2")
     implementation("androidx.core:core:1.15.0")
+    implementation("androidx.documentfile:documentfile:1.0.1")
 
     testImplementation("junit:junit:4.13.2")
     // Use the real JSON implementation in local JVM tests instead of Android's mocked stubs.

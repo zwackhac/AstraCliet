@@ -32,6 +32,27 @@ public class ElfIdentityInspectorTest {
     }
 
     @Test(expected = IllegalArgumentException.class)
+    public void rejectsUnsupportedElfClass() {
+        byte[] bytes = header(1, 1, 40);
+        bytes[4] = 3;
+        ElfIdentityInspector.inspect(bytes);
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void rejectsUnsupportedByteOrder() {
+        byte[] bytes = header(1, 1, 40);
+        bytes[5] = 0;
+        ElfIdentityInspector.inspect(bytes);
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void rejectsUnsupportedElfVersion() {
+        byte[] bytes = header(1, 1, 40);
+        bytes[20] = 2;
+        ElfIdentityInspector.inspect(bytes);
+    }
+
+    @Test(expected = IllegalArgumentException.class)
     public void rejectsWrongMachineForArm32() {
         ElfIdentityInspector.inspect(header(1, 1, 183));
     }

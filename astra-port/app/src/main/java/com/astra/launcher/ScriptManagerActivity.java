@@ -12,7 +12,8 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import com.astra.launcher.compat.legacy.script.ModPeApi;
-import com.astra.launcher.compat.legacy.script.ModPeScriptSession;
+import com.astra.launcher.compat.legacy.script.ModPeRuntimeController;
+import com.astra.launcher.compat.legacy.script.ModPeRuntimeEventBridge;
 import com.astra.launcher.compat.legacy.script.ScriptDescriptor;
 import com.astra.launcher.compat.legacy.script.ScriptRepository;
 
@@ -21,13 +22,12 @@ import java.io.InputStream;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.List;
-import java.util.HashMap;
-import java.util.Map;
 import java.util.Locale;
 
 /**
- * Basic local ModPE script manager. Scripts run in Rhino's restricted scope;
- * game-related APIs remain inert until a verified Minecraft adapter exists.
+ * Local ModPE script manager. The controller runs scripts in the launcher
+ * process; game APIs remain inert until a separately verified game adapter
+ * is available.
  */
 public final class ScriptManagerActivity extends Activity {
     private static final int REQUEST_IMPORT = 4102;
@@ -35,9 +35,11 @@ public final class ScriptManagerActivity extends Activity {
     private LinearLayout scriptList;
     private TextView logView;
     private ScrollView logScroll;
+    private Button startEnabledButton;
+    private Button stopAllButton;
     private final StringBuilder logBuffer = new StringBuilder();
     private static final int MAX_LOG_CHARS = 16 * 1024;
-    private final Map<String, ModPeScriptSession> activeSessions = new HashMap<>();
+    private ModPeRuntimeEventBridge runtimeBridge;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -63,6 +65,22 @@ public final class ScriptManagerActivity extends Activity {
         importButton.setText("Import .js");
         importButton.setOnClickListener(v -> openImporter());
         root.addView(importButton, new LinearLayout.LayoutParams(-1, -2));
+
+        LinearLayout runtimeActions = new LinearLayout(this);
+        runtimeActions.setOrientation(LinearLayout.HORIZONTAL);
+        startEnabledButton = new Button(this);
+        startEnabledButton.setText("Start enabled");
+        startEnabledButton.setOnClickListener(v -> startEnabledScripts());
+        runtimeActions.addView(startEnabledButton,
+                new LinearLayout.LayoutParams(0, -2, 1));
+
+        stopAllButton = new Button(this);
+        stopAllButton.setText("Stop all");
+        stopAllButton.setEnabled(false);
+        stopAllButton.setOnClickListener(v -> stopRuntime());
+        runtimeActions.addView(stopAllButton,
+                new LinearLayout.LayoutParams(0, -2, 1));
+        root.addView(runtimeActions);
 
         ScrollView scroll = new ScrollView(this);
         scriptList = new LinearLayout(this);
@@ -166,7 +184,8 @@ public final class ScriptManagerActivity extends Activity {
         row.addView(name);
 
         TextView status = new TextView(this);
-        status.setText(script.enabled ? "Enabled" : "Disabled");
+        status.setText(script.enabled ? "Enabled · starts with Start enabled"
+                : "Disabled");
         status.setTextSize(12);
         row.addView(status);
 
@@ -177,9 +196,11 @@ public final class ScriptManagerActivity extends Activity {
         toggle.setText(script.enabled ? "Disable" : "Enable");
         toggle.setOnClickListener(v -> {
             try {
-                boolean enabling = !script.enabled;
-                if (!enabling) stopScript(script.id);
-                repository.setEnabled(script.id, enabling);
+                if (runtimeBridge != null) {
+                    appendLog("Stop the runtime before changing enabled scripts.");
+                    return;
+                }
+                repository.setEnabled(script.id, !script.enabled);
                 refreshScripts();
             } catch (IOException error) {
                 appendLog("Toggle error: " + error.getMessage());
@@ -187,17 +208,14 @@ public final class ScriptManagerActivity extends Activity {
         });
         actions.addView(toggle, new LinearLayout.LayoutParams(0, -2, 1));
 
-        Button run = new Button(this);
-        run.setText(activeSessions.containsKey(script.id) ? "Stop" : "Start");
-        run.setEnabled(script.enabled);
-        run.setOnClickListener(v -> runScript(script.id));
-        actions.addView(run, new LinearLayout.LayoutParams(0, -2, 1));
-
         Button delete = new Button(this);
         delete.setText("Delete");
         delete.setOnClickListener(v -> {
             try {
-                stopScript(script.id);
+                if (runtimeBridge != null) {
+                    appendLog("Stop the runtime before deleting scripts.");
+                    return;
+                }
                 repository.deleteScript(script.id);
                 appendLog("Deleted: " + script.id);
                 refreshScripts();
@@ -206,63 +224,74 @@ public final class ScriptManagerActivity extends Activity {
             }
         });
         actions.addView(delete, new LinearLayout.LayoutParams(0, -2, 1));
-
         row.addView(actions);
         scriptList.addView(row);
     }
 
-    private void runScript(String id) {
-        if (activeSessions.containsKey(id)) {
-            stopScript(id);
-            refreshScripts();
+    private void startEnabledScripts() {
+        if (runtimeBridge != null) {
+            appendLog("Runtime is already active.");
             return;
         }
-        ModPeScriptSession pendingSession = null;
+        ModPeApi.Host disconnectedHost = new ModPeApi.Host() {
+            @Override public void clientMessage(String message) {
+                runOnUiThread(() -> appendLog("[script] " + message));
+            }
+            @Override public double getPlayerX() { return Double.NaN; }
+            @Override public double getPlayerY() { return Double.NaN; }
+            @Override public double getPlayerZ() { return Double.NaN; }
+            @Override public int getTile(int x, int y, int z) { return 0; }
+            @Override public boolean setTile(int x, int y, int z, int blockId, int data) {
+                return false;
+            }
+        };
+        ModPeRuntimeController candidate = new ModPeRuntimeController(
+                repository, disconnectedHost);
+        ModPeRuntimeEventBridge candidateBridge = new ModPeRuntimeEventBridge(candidate);
         try {
-            String source = repository.readSource(id);
-            ModPeScriptSession session = new ModPeScriptSession(id, new ModPeApi.Host() {
-                @Override public void clientMessage(String message) { runOnUiThread(() -> appendLog("[script] " + message)); }
-                @Override public double getPlayerX() { return Double.NaN; }
-                @Override public double getPlayerY() { return Double.NaN; }
-                @Override public double getPlayerZ() { return Double.NaN; }
-                @Override public int getTile(int x, int y, int z) { return 0; }
-                @Override public boolean setTile(int x, int y, int z, int blockId, int data) { return false; }
-            });
-            pendingSession = session;
-            session.load(source);
-            // Do not publish a session as running until its startup callback succeeds.
-            session.dispatch("newLevel");
-            activeSessions.put(id, session);
-            appendLog("Started " + id + " · game APIs remain disconnected.");
-            refreshScripts();
+            ModPeRuntimeController.StartReport report = candidateBridge.start();
+            runtimeBridge = candidateBridge;
+            startEnabledButton.setEnabled(false);
+            stopAllButton.setEnabled(true);
+            appendLog("Runtime started · loaded " + report.loaded
+                    + " script(s), newLevel callbacks " + report.newLevelCallbacks + ".");
+            for (String error : report.errors) appendLog("ERROR " + error);
+            appendLog("Game APIs remain disconnected; scripts cannot read or change the world.");
         } catch (Throwable error) {
-            // A failed load/start must not leave an unreachable Rhino scope behind.
-            if (pendingSession != null) pendingSession.close();
-            appendLog("ERROR " + id + ": " + error.getClass().getSimpleName()
+            candidate.stop();
+            appendLog("Runtime start failed: " + error.getClass().getSimpleName()
                     + " — " + error.getMessage());
-            refreshScripts();
         }
     }
 
-    private void stopScript(String id) {
-        ModPeScriptSession session = activeSessions.remove(id);
-        if (session == null) return;
+    private void stopRuntime() {
+        ModPeRuntimeEventBridge current = runtimeBridge;
+        if (current == null) return;
+        runtimeBridge = null;
         try {
-            session.dispatch("leaveGame");
+            com.astra.launcher.compat.legacy.script.ModPeScriptManager.DispatchReport report =
+                    current.stop();
+            appendLog("Runtime stopped; leaveGame callbacks invoked: "
+                    + report.invoked + ", failed: " + report.failed + ".");
+            for (String error : report.errors) appendLog("STOP ERROR " + error);
         } catch (Throwable error) {
-            appendLog("leaveGame error: " + error.getMessage());
+            appendLog("Runtime stop error: " + error.getMessage());
         } finally {
-            session.close();
+            startEnabledButton.setEnabled(true);
+            stopAllButton.setEnabled(false);
         }
-        appendLog("Stopped " + id);
     }
 
     @Override
     protected void onPause() {
-        for (String id : new java.util.ArrayList<>(activeSessions.keySet())) {
-            stopScript(id);
-        }
+        stopRuntime();
         super.onPause();
+    }
+
+    @Override
+    protected void onDestroy() {
+        stopRuntime();
+        super.onDestroy();
     }
 
     private void appendLog(String message) {

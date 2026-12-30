@@ -35,16 +35,17 @@ public final class GameTargetInspector {
             File nativeDir = app.nativeLibraryDir == null
                     ? null : new File(app.nativeLibraryDir);
 
+            // Use real newline characters. A double-escaped "\\n" is displayed literally.
             return "MCPE package: installed"
-                    + "\\nVersion name: " + safe(info.versionName)
-                    + "\\nVersion code: " + versionCode
-                    + "\\nApp target SDK: " + app.targetSdkVersion
-                    + "\\nNative library directory: " + safe(app.nativeLibraryDir)
-                    + "\\nNative directory exists: " + (nativeDir != null && nativeDir.isDirectory())
-                    + "\\nSplit APKs: " + splitSummary
-                    + "\\nDevice ABIs: " + Arrays.toString(Build.SUPPORTED_ABIS)
-                    + "\\nAPK source path: " + safe(app.sourceDir)
-                    + "\\nAccess note: Android app sandbox prevents ASTRA from reading MCPE private native files directly.";
+                    + "\nVersion name: " + safe(info.versionName)
+                    + "\nVersion code: " + versionCode
+                    + "\nApp target SDK: " + app.targetSdkVersion
+                    + "\nNative library directory: " + safe(app.nativeLibraryDir)
+                    + "\nNative directory exists: " + (nativeDir != null && nativeDir.isDirectory())
+                    + "\nSplit APKs: " + splitSummary
+                    + "\nDevice ABIs: " + Arrays.toString(Build.SUPPORTED_ABIS)
+                    + "\nAPK source path: " + safe(app.sourceDir)
+                    + "\nAccess note: Android app sandbox prevents ASTRA from reading MCPE private native files directly.";
         } catch (PackageManager.NameNotFoundException exception) {
             return "MCPE package: not found (" + MINECRAFT_PACKAGE + ")";
         } catch (RuntimeException exception) {

@@ -15,11 +15,6 @@ public final class ModPeScriptSession {
     private static final int MAX_SOURCE_CHARS = 256 * 1024;
     private static final int MAX_INSTRUCTIONS = 250_000;
     private static final long MAX_RUNTIME_NANOS = 1_500_000_000L;
-    private static final String[] CALLBACKS = {
-            "newLevel", "leaveGame", "modTick", "procCmd",
-            "useItem", "attackHook", "deathHook", "entityAddedHook",
-            "entityRemovedHook", "chatHook", "selectLevelHook"
-    };
 
     private final String sourceName;
     private final ModPeApi.Host host;
@@ -84,9 +79,7 @@ public final class ModPeScriptSession {
     }
 
     private static boolean isAllowed(String callback) {
-        if (callback == null) return false;
-        for (String allowed : CALLBACKS) if (allowed.equals(callback)) return true;
-        return false;
+        return ModPeCallbackRegistry.isSupportedName(callback);
     }
 
     private static void configure(Context context) {
