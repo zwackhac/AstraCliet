@@ -133,7 +133,19 @@ public final class ModPeEventQueue {
             this.failed = failed;
             this.remaining = remaining;
             this.closed = closed;
-            this.errors = Collections.unmodifiableList(new ArrayList<>(errors));
+            List<String> bounded = new ArrayList<>();
+            if (errors != null) {
+                for (String error : errors) {
+                    if (bounded.size() >= MAX_REPORTED_ERRORS) break;
+                    String safe = error == null || error.trim().isEmpty()
+                            ? "Unknown event dispatch error" : error;
+                    if (safe.length() > MAX_ERROR_CHARS) {
+                        safe = safe.substring(0, MAX_ERROR_CHARS - 1) + "…";
+                    }
+                    bounded.add(safe);
+                }
+            }
+            this.errors = Collections.unmodifiableList(bounded);
         }
 
         public boolean hasErrors() {
