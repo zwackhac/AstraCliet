@@ -47,8 +47,7 @@ public final class ModPeEventSourceController {
                 }
 
                 @Override public void onError(String message) {
-                    sourceErrors.add(message == null || message.trim().isEmpty()
-                            ? "Unknown event source error" : message);
+                    recordSourceError(message);
                 }
             });
             if (!source.isRunning()) {
@@ -60,7 +59,7 @@ public final class ModPeEventSourceController {
             try {
                 source.stop();
             } catch (RuntimeException stopError) {
-                sourceErrors.add("Event source cleanup failed: " + describe(stopError));
+                recordSourceError("Event source cleanup failed: " + describe(stopError));
             }
             bridge.stop();
             stopped = true;
@@ -86,7 +85,7 @@ public final class ModPeEventSourceController {
         try {
             source.stop();
         } catch (RuntimeException error) {
-            sourceErrors.add("Event source stop failed: " + describe(error));
+            recordSourceError("Event source stop failed: " + describe(error));
         }
         return bridge.stop();
     }
