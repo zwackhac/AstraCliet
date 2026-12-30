@@ -40,20 +40,33 @@ public final class NativeLibraryBundleInspector {
 
     /** Copies a user-selected ZIP to cache, scans it, and extracts verified ARM .so files to cache. */
     public static String inspect(Context context, Uri uri) {
-        deletePreviousExtractions(context.getCacheDir());
+        return inspectInCache(context.getCacheDir(),
+                destination -> copyDocument(context, uri, destination));
+    }
+
+    interface ArchiveSource {
+        void copyTo(File destination) throws IOException;
+    }
+
+    /**
+     * One inspection at a time: each run first deletes what earlier runs left behind, which
+     * must never include the files of a run that is still going.
+     */
+    static synchronized String inspectInCache(File cacheDir, ArchiveSource source) {
+        deletePreviousExtractions(cacheDir);
         File archive = null;
         File extractionRoot = null;
         try {
-            archive = File.createTempFile("astra-native-bundle-", ".zip", context.getCacheDir());
-            copyDocument(context, uri, archive);
-            extractionRoot = new File(context.getCacheDir(),
+            archive = File.createTempFile("astra-native-bundle-", ".zip", cacheDir);
+            source.copyTo(archive);
+            extractionRoot = new File(cacheDir,
                     "astra-native-bundle-" + Long.toString(System.nanoTime()));
             Report report = inspectArchive(archive, extractionRoot);
             return report.format();
         } catch (Exception exception) {
             if (extractionRoot != null) deleteTree(extractionRoot);
             return "Native bundle inspection failed: " + exception.getClass().getSimpleName()
-                    + " — " + safe(exception.getMessage())
+                    + " — " + ReportText.oneLine(safe(exception.getMessage()))
                     + "\nNo Minecraft runtime changes were made.";
         } finally {
             if (archive != null) {
@@ -358,7 +371,7 @@ public final class NativeLibraryBundleInspector {
                     .append(" bytes")
                     .append("\nVerified libraries extracted: ").append(libraries.size())
                     .append("\nExtracted native data: ").append(extractedNativeBytes).append(" bytes")
-                    .append("\nlibminecraftpe.so: ").append(minecraftLibraryPath)
+                    .append("\nlibminecraftpe.so: ").append(ReportText.oneLine(minecraftLibraryPath))
                     .append("\nMinecraft library ELF ABI: ").append(minecraftLibraryAbi)
                     .append("\nMinecraft library SHA-256: ").append(minecraftLibrarySha256)
                     .append("\nMinecraft library validated: ").append(minecraftLibraryValid)
@@ -367,7 +380,7 @@ public final class NativeLibraryBundleInspector {
             if (libraries.isEmpty()) output.append("\nnone");
             for (LibraryInfo library : libraries) {
                 output.append("\n").append(library.abi).append("  ")
-                        .append(library.path).append("  ")
+                        .append(ReportText.oneLine(library.path)).append("  ")
                         .append(library.size).append(" bytes")
                         .append("\nSHA-256: ").append(library.sha256);
             }

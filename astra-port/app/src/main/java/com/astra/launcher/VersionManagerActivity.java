@@ -81,7 +81,7 @@ public final class VersionManagerActivity extends Activity {
             PackageInfo info = getPackageManager().getPackageInfo(GAME_PACKAGE, 0);
             long code = android.os.Build.VERSION.SDK_INT >= 28 ? info.getLongVersionCode() : info.versionCode;
             text.append("Package: ").append(info.packageName)
-                    .append("\nVersion: ").append(info.versionName)
+                    .append("\nVersion: ").append(ReportText.oneLine(info.versionName))
                     .append("\nVersion code: ").append(code)
                     .append("\nFirst installed: ").append(formatDate(info.firstInstallTime))
                     .append("\nLast updated: ").append(formatDate(info.lastUpdateTime));
@@ -181,7 +181,7 @@ public final class VersionManagerActivity extends Activity {
                     String comparison = compareWithInstalled(info.packageName, version, code);
                     String nativeReport = ApkPatchInspector.inspect(this, uri);
                     result = "SELECTED APK\n\nPackage: " + info.packageName
-                            + "\nVersion: " + version
+                            + "\nVersion: " + ReportText.oneLine(version)
                             + "\nVersion code: " + code + "\n\n"
                             + comparison
                             + "\n\nARMv7 NATIVE COMPATIBILITY CHECK\n"
