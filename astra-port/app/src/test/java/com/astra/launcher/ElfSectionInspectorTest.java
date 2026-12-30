@@ -14,6 +14,7 @@ public class ElfSectionInspectorTest {
         b.putShort(16, (short) 3);
         b.putShort(18, (short) 183);
         b.putInt(20, 1);
+        b.putShort(52, (short) 64); // ELF64 header size
         b.putLong(40, 64);
         b.putShort(58, (short) 64);
         b.putShort(60, (short) 2);
