@@ -48,10 +48,13 @@ final class WorldRestore {
             failure = new IOException(error.getMessage() == null
                     ? "Unknown ZIP error." : error.getMessage(), error);
         } finally {
-            if (!finished && !deleteTree(destination)) {
-                String message = (failure == null ? "Restore stopped." : failure.getMessage())
-                        + " Cleanup was incomplete; inspect the Restored folder before retrying.";
-                failure = new IOException(message, failure);
+            if (!finished) {
+                boolean cleaned = deleteTree(destination);
+                if (!cleaned) {
+                    String message = (failure == null ? "Restore stopped." : failure.getMessage())
+                            + " Cleanup was incomplete; inspect the Restored folder before retrying.";
+                    failure = new IOException(message, failure);
+                }
             }
         }
         if (failure != null) throw failure;
@@ -138,13 +141,33 @@ final class WorldRestore {
         return total;
     }
 
+    /**
+     * Best-effort cleanup. A broken provider must not replace the original restore failure.
+     * Continue by attempting to delete the parent even when listing children throws.
+     */
     private static boolean deleteTree(Node node) {
         boolean childrenDeleted = true;
-        if (node.isDirectory()) {
-            for (Node child : node.children()) {
-                if (!deleteTree(child)) childrenDeleted = false;
+        try {
+            if (node.isDirectory()) {
+                Node[] children = node.children();
+                if (children == null) {
+                    childrenDeleted = false;
+                } else {
+                    for (Node child : children) {
+                        if (child == null || !deleteTree(child)) childrenDeleted = false;
+                    }
+                }
             }
+        } catch (RuntimeException cleanupError) {
+            childrenDeleted = false;
         }
-        return node.delete() && childrenDeleted;
+
+        boolean nodeDeleted;
+        try {
+            nodeDeleted = node.delete();
+        } catch (RuntimeException cleanupError) {
+            nodeDeleted = false;
+        }
+        return nodeDeleted && childrenDeleted;
     }
 }
