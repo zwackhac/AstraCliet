@@ -9,32 +9,39 @@
 namespace astra {
 namespace {
 
-bool writeBytes(std::uint8_t* at, const std::vector<std::uint8_t>& bytes, int prot) {
-    if (at == nullptr || bytes.empty()) return false;
+// NotWritten: the target is unchanged. NotRestored: written, but `prot` could not be restored.
+enum class Write { Ok, NotWritten, NotRestored };
+
+Write writeBytes(std::uint8_t* at, const std::vector<std::uint8_t>& bytes, int prot) {
+    if (at == nullptr || bytes.empty()) return Write::NotWritten;
 
     const long pageSize = sysconf(_SC_PAGESIZE);
-    if (pageSize <= 0) return false;
+    if (pageSize <= 0) return Write::NotWritten;
 
     const auto page = static_cast<std::uintptr_t>(pageSize);
     // The alignment mask below is valid only for power-of-two page sizes.
-    if ((page & (page - 1)) != 0) return false;
+    if ((page & (page - 1)) != 0) return Write::NotWritten;
 
     const auto address = reinterpret_cast<std::uintptr_t>(at);
     if (bytes.size() > std::numeric_limits<std::uintptr_t>::max() - address) {
-        return false;
+        return Write::NotWritten;
     }
 
     const auto end = address + bytes.size();
     const auto start = address & ~(page - 1);
-    if (end <= start) return false;
+    if (end <= start) return Write::NotWritten;
 
     const std::size_t length = static_cast<std::size_t>(end - start);
     void* region = reinterpret_cast<void*>(start);
-    if (mprotect(region, length, PROT_READ | PROT_WRITE) != 0) return false;
+    if (mprotect(region, length, PROT_READ | PROT_WRITE) != 0) {
+        // Linux may have changed the earlier pages of the range before failing.
+        mprotect(region, length, prot);
+        return Write::NotWritten;
+    }
     std::memcpy(at, bytes.data(), bytes.size());
     __builtin___clear_cache(reinterpret_cast<char*>(at),
                             reinterpret_cast<char*>(at + bytes.size()));
-    return mprotect(region, length, prot) == 0;
+    return mprotect(region, length, prot) == 0 ? Write::Ok : Write::NotRestored;
 }
 
 }  // namespace
@@ -60,12 +67,15 @@ PatchResult applyPatches(std::uint8_t* base, std::size_t size,
         if (std::memcmp(base + p.offset, p.expected.data(), n) != 0) return PatchResult::Mismatch;
     }
     for (std::size_t i = 0; i < patches.size(); ++i) {
-        if (!writeBytes(base + patches[i].offset, patches[i].replacement, prot)) {
+        const Write written = writeBytes(base + patches[i].offset, patches[i].replacement, prot);
+        if (written != Write::Ok) {
             bool rollbackSucceeded = true;
-            for (std::size_t j = i + 1; j > 0; --j) {
+            // Patch i needs undoing only if its bytes were actually written.
+            const std::size_t changed = written == Write::NotWritten ? i : i + 1;
+            for (std::size_t j = changed; j > 0; --j) {
                 const std::size_t rollbackIndex = j - 1;
-                if (!writeBytes(base + patches[rollbackIndex].offset,
-                                patches[rollbackIndex].expected, prot)) {
+                if (writeBytes(base + patches[rollbackIndex].offset,
+                               patches[rollbackIndex].expected, prot) != Write::Ok) {
                     rollbackSucceeded = false;
                 }
             }

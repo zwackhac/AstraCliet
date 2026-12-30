@@ -17,6 +17,11 @@ jobs:
         uses: android-actions/setup-android@v3
         with:
           packages: ndk;27.2.12479018
+      - name: Patch engine host tests
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror astra-port/native/jni/patch_engine.cpp \
+            astra-port/native/test/patch_engine_test.cpp -o "$RUNNER_TEMP/patch_engine_test"
+          "$RUNNER_TEMP/patch_engine_test"
       - name: Build ARMv7 native probe
         run: |
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
