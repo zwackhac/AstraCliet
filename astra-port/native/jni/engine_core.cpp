@@ -48,6 +48,25 @@ bool runPatchEngineSelfTest() {
     }
 
     // Negative-path checks must fail closed without changing the target bytes.
+    const std::vector<Patch> emptySet{
+        Patch{offset, {}, {}}
+    };
+    const PatchResult emptyPatch = applyPatches(
+            bytes, static_cast<std::size_t>(pageSize), emptySet,
+            PROT_READ | PROT_WRITE);
+    const bool emptyPatchRejected = emptyPatch == PatchResult::Invalid
+            && std::memcmp(bytes + offset, original.data(), original.size()) == 0;
+
+    const std::vector<Patch> sizeMismatchSet{
+        Patch{offset, std::vector<std::uint8_t>{0x10, 0x20},
+              replacement}
+    };
+    const PatchResult sizeMismatch = applyPatches(
+            bytes, static_cast<std::size_t>(pageSize), sizeMismatchSet,
+            PROT_READ | PROT_WRITE);
+    const bool sizeMismatchRejected = sizeMismatch == PatchResult::Invalid
+            && std::memcmp(bytes + offset, original.data(), original.size()) == 0;
+
     const std::vector<Patch> mismatchSet{
         Patch{offset, std::vector<std::uint8_t>{0xFF, 0xFF, 0xFF, 0xFF},
               replacement}
@@ -77,8 +96,9 @@ bool runPatchEngineSelfTest() {
             && std::memcmp(bytes + offset, original.data(), original.size()) == 0;
 
     const bool unmapped = munmap(memory, static_cast<std::size_t>(pageSize)) == 0;
-    return replacementPresent && restored && mismatchRejected
-            && outOfRangeRejected && overlapRejected && unmapped;
+    return replacementPresent && restored && emptyPatchRejected
+            && sizeMismatchRejected && mismatchRejected && outOfRangeRejected
+            && overlapRejected && unmapped;
 }
 
 }  // namespace
