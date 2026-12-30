@@ -95,7 +95,7 @@ public final class ModPeEventSourceController {
         String safe = message == null || message.trim().isEmpty()
                 ? "Unknown event source error" : message;
         if (safe.length() > MAX_ERROR_CHARS) {
-            safe = safe.substring(0, MAX_ERROR_CHARS) + "…";
+            safe = safe.substring(0, MAX_ERROR_CHARS - 1) + "…";
         }
         synchronized (sourceErrors) {
             if (sourceErrors.size() == MAX_SOURCE_ERRORS) {
