@@ -6,7 +6,11 @@ import java.io.RandomAccessFile;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
 
 /**
  * Offline, fail-closed binary patch utility.
@@ -29,12 +33,47 @@ public final class SafeBinaryPatchEngine {
                 : "Expected bytes do not match; patch rejected.");
     }
 
+    /** One guarded same-length replacement. */
+    public static final class Change {
+        final long offset;
+        final byte[] expected;
+        final byte[] replacement;
+
+        public Change(long offset, byte[] expected, byte[] replacement) {
+            if (offset < 0 || expected == null || replacement == null || expected.length == 0
+                    || expected.length != replacement.length) {
+                throw new IllegalArgumentException(
+                        "A change needs a non-negative offset and equal-length, non-empty byte arrays");
+            }
+            this.offset = offset;
+            this.expected = expected.clone();
+            this.replacement = replacement.clone();
+        }
+    }
+
     /**
      * Creates a backup and a distinct patched output. Never overwrites source.
      */
     public static Result applyToCopy(File source, File backup, File output, long offset,
                                      byte[] expected, byte[] replacement) throws IOException {
         validatePlan(source, offset, expected, replacement);
+        return applyAllToCopy(source, backup, output, null,
+                Collections.singletonList(new Change(offset, expected, replacement)));
+    }
+
+    /**
+     * All changes or none. When {@code expectedSha256} is not null the source must hash to it.
+     * The result describes the first change by offset and the total number of bytes replaced.
+     */
+    public static Result applyAllToCopy(File source, File backup, File output,
+                                        String expectedSha256, List<Change> changes)
+            throws IOException {
+        if (source == null || !source.isFile() || !source.canRead()) {
+            throw new IOException("Readable source file is required");
+        }
+        if (changes == null || changes.isEmpty()) {
+            throw new IllegalArgumentException("At least one change is required");
+        }
         requireDistinct(source, backup, "backup");
         requireDistinct(source, output, "output");
         requireDistinct(backup, output, "backup and output");
@@ -42,10 +81,21 @@ public final class SafeBinaryPatchEngine {
             throw new IOException("Backup/output already exists; refusing to overwrite");
         }
 
-        byte[] actual = readAt(source, offset, expected.length);
-        if (!Arrays.equals(actual, expected)) {
-            throw new IOException("Expected bytes mismatch at offset; patch rejected");
+        List<Change> ordered = new ArrayList<>(changes);
+        ordered.sort(Comparator.comparingLong(change -> change.offset));
+        long previousEnd = 0;
+        int totalLength = 0;
+        for (Change change : ordered) {
+            if (change.offset > source.length()
+                    || change.expected.length > source.length() - change.offset) {
+                throw new IOException("Patch range is outside source file");
+            }
+            if (change.offset < previousEnd) throw new IOException("Patch ranges overlap");
+            previousEnd = change.offset + change.expected.length;
+            totalLength += change.expected.length;
         }
+        requireHash(source, expectedSha256);
+        requireExpectedBytes(source, ordered);
 
         File parent = output.getAbsoluteFile().getParentFile();
         if (parent != null && !parent.isDirectory() && !parent.mkdirs()) {
@@ -56,23 +106,56 @@ public final class SafeBinaryPatchEngine {
             throw new IOException("Cannot create backup directory");
         }
 
-        Files.copy(source.toPath(), backup.toPath());
+        // createFile fails if the path exists, so cleanup only ever removes our own files.
+        boolean ownBackup = false;
+        boolean ownOutput = false;
+        boolean finished = false;
         try {
-            Files.copy(source.toPath(), output.toPath());
+            Files.createFile(backup.toPath());
+            ownBackup = true;
+            Files.createFile(output.toPath());
+            ownOutput = true;
+            Files.copy(source.toPath(), backup.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            Files.copy(backup.toPath(), output.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            // Check the copies again in case the source changed after the first check.
+            requireHash(output, expectedSha256);
+            requireExpectedBytes(output, ordered);
             try (RandomAccessFile file = new RandomAccessFile(output, "rw")) {
-                file.seek(offset);
-                file.write(replacement);
+                for (Change change : ordered) {
+                    file.seek(change.offset);
+                    file.write(change.replacement);
+                }
                 file.getFD().sync();
             }
-            byte[] written = readAt(output, offset, replacement.length);
-            if (!Arrays.equals(written, replacement)) {
-                throw new IOException("Output verification failed");
+            for (Change change : ordered) {
+                byte[] written = readAt(output, change.offset, change.replacement.length);
+                if (!Arrays.equals(written, change.replacement)) {
+                    throw new IOException("Output verification failed");
+                }
             }
-            return new Result(true, offset, replacement.length, sha256(output),
+            Result result = new Result(true, ordered.get(0).offset, totalLength, sha256(output),
                     "Patch applied to separate output; source remains unchanged.");
-        } catch (IOException | RuntimeException failure) {
-            Files.deleteIfExists(output.toPath());
-            throw failure;
+            finished = true;
+            return result;
+        } finally {
+            if (!finished) {
+                if (ownOutput) Files.deleteIfExists(output.toPath());
+                if (ownBackup) Files.deleteIfExists(backup.toPath());
+            }
+        }
+    }
+
+    private static void requireHash(File file, String expectedSha256) throws IOException {
+        if (expectedSha256 != null && !sha256(file).equalsIgnoreCase(expectedSha256)) {
+            throw new IOException("SHA-256 mismatch; patch rejected");
+        }
+    }
+
+    private static void requireExpectedBytes(File file, List<Change> changes) throws IOException {
+        for (Change change : changes) {
+            if (!Arrays.equals(readAt(file, change.offset, change.expected.length), change.expected)) {
+                throw new IOException("Expected bytes mismatch at offset; patch rejected");
+            }
         }
     }
 
