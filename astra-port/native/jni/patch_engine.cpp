@@ -42,6 +42,10 @@ bool writeBytes(std::uint8_t* at, const std::vector<std::uint8_t>& bytes, int pr
 PatchResult applyPatches(std::uint8_t* base, std::size_t size,
                          const std::vector<Patch>& patches, int prot) {
     if (base == nullptr || patches.empty()) return PatchResult::Invalid;
+    const auto baseAddress = reinterpret_cast<std::uintptr_t>(base);
+    if (size > std::numeric_limits<std::uintptr_t>::max() - baseAddress) {
+        return PatchResult::OutOfRange;
+    }
     for (std::size_t i = 0; i < patches.size(); ++i) {
         const Patch& p = patches[i];
         const std::size_t n = p.replacement.size();
