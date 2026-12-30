@@ -77,7 +77,7 @@ public final class ModPeEventQueueTest {
     @Test
     public void drainReportDefensivelyBoundsSuppliedDiagnostics() {
         java.util.List<String> errors = new java.util.ArrayList<>();
-        for (int i = 0; i < 150; i++) errors.add(new String(new char[600]).replace('\\0', 'x'));
+        for (int i = 0; i < 150; i++) errors.add(new String(new char[600]).replace('\0', 'x'));
         ModPeEventQueue.DrainReport report = new ModPeEventQueue.DrainReport(
                 1, 0, 1, 0, false, errors);
         assertEquals(100, report.errors.size());
