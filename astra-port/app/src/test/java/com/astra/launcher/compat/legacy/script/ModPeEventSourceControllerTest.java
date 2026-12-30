@@ -99,6 +99,26 @@ public final class ModPeEventSourceControllerTest {
     }
 
     @Test
+    public void sourceDiagnosticsAreBoundedAndLongMessagesAreTruncated() {
+        FakeEventSource source = new FakeEventSource();
+        ModPeEventSourceController controller = new ModPeEventSourceController(
+                source, bridge(new RecordingHost()));
+        controller.start();
+
+        for (int i = 0; i < 105; i++) {
+            source.fail("error-" + i);
+        }
+        source.fail(new String(new char[600]).replace('\0', 'x'));
+
+        List<String> errors = controller.getSourceErrors();
+        assertEquals(100, errors.size());
+        assertEquals("error-6", errors.get(0));
+        assertEquals(513, errors.get(99).length());
+        assertTrue(errors.get(99).endsWith("…"));
+        controller.stop();
+    }
+
+    @Test
     public void nullEventIsRejectedAndRecordedAsSourceError() {
         FakeEventSource source = new FakeEventSource();
         ModPeEventSourceController controller = new ModPeEventSourceController(
