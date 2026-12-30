@@ -15,7 +15,9 @@ public class ElfIdentityInspectorTest {
         int headerSizeOffset = elfClass == 1 ? 40 : 52;
         bytes[headerSizeOffset] = (byte) (little ? declaredHeaderSize : (declaredHeaderSize >>> 8));
         bytes[headerSizeOffset + 1] = (byte) (little ? (declaredHeaderSize >>> 8) : declaredHeaderSize);
-        bytes[16] = 3; bytes[17] = 0; // ET_DYN
+        // ET_DYN must follow the ELF file's declared byte order.
+        bytes[16] = (byte) (little ? 3 : 0);
+        bytes[17] = (byte) (little ? 0 : 3);
         bytes[18] = (byte) (little ? machine : (machine >>> 8));
         bytes[19] = (byte) (little ? (machine >>> 8) : machine);
         if (little) bytes[20] = 1; else bytes[23] = 1;
