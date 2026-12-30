@@ -57,10 +57,16 @@ PatchResult applyPatches(std::uint8_t* base, std::size_t size,
     }
     for (std::size_t i = 0; i < patches.size(); ++i) {
         if (!writeBytes(base + patches[i].offset, patches[i].replacement, prot)) {
-            for (std::size_t j = i + 1; j-- > 0;) {
-                writeBytes(base + patches[j].offset, patches[j].expected, prot);
+            bool rollbackSucceeded = true;
+            for (std::size_t j = i + 1; j > 0; --j) {
+                const std::size_t rollbackIndex = j - 1;
+                if (!writeBytes(base + patches[rollbackIndex].offset,
+                                patches[rollbackIndex].expected, prot)) {
+                    rollbackSucceeded = false;
+                }
             }
-            return PatchResult::ProtectFailed;
+            return rollbackSucceeded ? PatchResult::ProtectFailed
+                                     : PatchResult::RollbackFailed;
         }
     }
     return PatchResult::Ok;
