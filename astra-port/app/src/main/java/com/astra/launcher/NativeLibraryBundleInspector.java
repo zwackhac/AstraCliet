@@ -40,6 +40,7 @@ public final class NativeLibraryBundleInspector {
 
     /** Copies a user-selected ZIP to cache, scans it, and extracts verified ARM .so files to cache. */
     public static String inspect(Context context, Uri uri) {
+        deletePreviousExtractions(context.getCacheDir());
         File archive = null;
         File extractionRoot = null;
         try {
@@ -59,6 +60,14 @@ public final class NativeLibraryBundleInspector {
                 //noinspection ResultOfMethodCallIgnored
                 archive.delete();
             }
+        }
+    }
+
+    /** Each scan can extract up to 768 MiB, so only the latest one is kept. */
+    static void deletePreviousExtractions(File cacheDir) {
+        File[] old = cacheDir.listFiles((dir, name) -> name.startsWith("astra-native-bundle-"));
+        if (old != null) {
+            for (File file : old) deleteTree(file);
         }
     }
 

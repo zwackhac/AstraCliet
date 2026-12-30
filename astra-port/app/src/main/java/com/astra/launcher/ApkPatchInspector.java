@@ -162,7 +162,7 @@ public final class ApkPatchInspector {
                 String name = entry.getName();
                 if (!entry.isDirectory() && name.startsWith("lib/") && name.endsWith(".so")) {
                     if (nativeLibraries.length() > 0) nativeLibraries.append("\n");
-                    nativeLibraries.append(name).append(" (").append(entry.getSize()).append(" bytes)");
+                    nativeLibraries.append(ReportText.oneLine(name)).append(" (").append(entry.getSize()).append(" bytes)");
                     // Verify ELF machine/class rather than trusting the ZIP folder name.
                     try {
                         ElfIdentityInspector.Identity libraryIdentity =

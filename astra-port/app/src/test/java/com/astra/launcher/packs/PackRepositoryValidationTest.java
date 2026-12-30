@@ -14,6 +14,12 @@ public final class PackRepositoryValidationTest {
     }
 
     @Test
+    public void acceptsCommonDownloadNames() throws Exception {
+        assertEquals("pack (1).mcpack", PackRepository.normalizeName("pack (1).mcpack"));
+        assertEquals("Pak\u00e9 [v2].mcaddon", PackRepository.normalizeName("Pak\u00e9 [v2].mcaddon"));
+    }
+
+    @Test
     public void rejectsTraversalAndUnsupportedNames() {
         assertInvalid("../outside.mcpack");
         assertInvalid("folder/pack.mcpack");

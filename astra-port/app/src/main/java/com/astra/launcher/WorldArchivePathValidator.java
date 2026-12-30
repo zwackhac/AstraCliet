@@ -15,7 +15,8 @@ public final class WorldArchivePathValidator {
                                 Set<String> seenPaths, Set<String> filePaths,
                                 Set<String> directoryPaths) throws IOException {
         if (path == null || path.isEmpty() || path.startsWith("/") || path.contains("\\")
-                || path.indexOf(':') >= 0 || path.indexOf(0) >= 0) {
+                || path.indexOf(':') >= 0
+                || path.chars().anyMatch(Character::isISOControl)) {
             throw new IOException("Unsafe ZIP path rejected.");
         }
 
@@ -51,6 +52,20 @@ public final class WorldArchivePathValidator {
             filePaths.add(clean);
         }
         return clean;
+    }
+
+    /**
+     * Returns a world item's name unchanged, or fails. Renaming while backing up would
+     * silently break the world's own references to the file.
+     */
+    static String entryName(String name) throws IOException {
+        if (name == null || name.isEmpty() || name.equals(".") || name.equals("..")
+                || name.indexOf('/') >= 0 || name.indexOf('\\') >= 0 || name.indexOf(':') >= 0
+                || name.chars().anyMatch(Character::isISOControl)) {
+            throw new IOException("World item name cannot be stored safely in a ZIP: "
+                    + ReportText.oneLine(name));
+        }
+        return name;
     }
 
     private static void rejectFileAncestor(String path, Set<String> filePaths) throws IOException {

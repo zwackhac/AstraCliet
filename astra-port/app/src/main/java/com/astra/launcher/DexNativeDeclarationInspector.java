@@ -59,7 +59,7 @@ public final class DexNativeDeclarationInspector {
                 long size = entry.getSize();
                 if (size <= 0 || size > MAX_DEX_ENTRY_BYTES
                         || size > MAX_TOTAL_DEX_BYTES - totalDexBytes) {
-                    warnings.add(name + ": skipped (DEX size limit or invalid size)");
+                    warnings.add(ReportText.oneLine(name) + ": skipped (DEX size limit or invalid size)");
                     continue;
                 }
 
@@ -79,7 +79,8 @@ public final class DexNativeDeclarationInspector {
                                 instanceNativeDeclarations++;
                             }
                             if (samples.size() < MAX_DISPLAYED_DECLARATIONS) {
-                                samples.add(formatDeclaration(type.getType(), method));
+                                samples.add(ReportText.oneLine(
+                                        formatDeclaration(type.getType(), method)));
                             }
                         }
                     }

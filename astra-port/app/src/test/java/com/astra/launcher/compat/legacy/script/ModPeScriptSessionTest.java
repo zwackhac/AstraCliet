@@ -269,4 +269,15 @@ public final class ModPeScriptSessionTest {
             return tileChanged || tileChangedWithData;
         }
     }
+
+    @Test(timeout = 20_000)
+    public void scriptCannotCatchTheExecutionLimit() {
+        ModPeScriptSession session = new ModPeScriptSession("trap", null);
+        try {
+            session.load("while (true) { try { while (true) {} } catch (e) {} }");
+            org.junit.Assert.fail("Expected the execution limit to stop the script");
+        } catch (org.mozilla.javascript.EvaluatorException expected) {
+            org.junit.Assert.assertTrue(expected.getMessage().contains("limit"));
+        }
+    }
 }

@@ -173,7 +173,7 @@ public final class WorldBackupActivity extends Activity {
     private void zipFolder(DocumentFile folder, String prefix, ZipOutputStream zip,
                            BackupStats stats, Set<String> writtenPaths) throws Exception {
         for (DocumentFile child : folder.listFiles()) {
-            String name = safeName(child.getName());
+            String name = WorldArchivePathValidator.entryName(child.getName());
             String path = prefix + name;
             if (!writtenPaths.add(path))
                 throw new java.io.IOException("Two world items map to the same ZIP path: " + path);

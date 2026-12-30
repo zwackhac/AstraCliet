@@ -26,3 +26,5 @@ jobs:
         run: |
           test -f astra-port/native/libs/armeabi-v7a/libastra_port_probe.so
           file astra-port/native/libs/armeabi-v7a/libastra_port_probe.so
+          test -f astra-port/native/libs/armeabi-v7a/libastra_engine.so
+          file astra-port/native/libs/armeabi-v7a/libastra_engine.so

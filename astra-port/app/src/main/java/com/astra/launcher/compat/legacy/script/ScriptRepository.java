@@ -3,6 +3,8 @@ package com.astra.launcher.compat.legacy.script;
 import android.content.Context;
 import android.content.SharedPreferences;
 
+import com.astra.launcher.SafeFileNames;
+
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
@@ -24,7 +26,7 @@ import java.util.Locale;
  * It deliberately does not execute JavaScript or expose Minecraft internals.
  */
 public final class ScriptRepository implements ModPeScriptSource {
-    public static final int MAX_SCRIPT_BYTES = 1024 * 1024;
+    public static final int MAX_SCRIPT_BYTES = 256 * 1024;
     private static final String PREFS = "astra_legacy_scripts";
     private final File directory;
     private final ScriptEnabledStore enabledStore;
@@ -76,7 +78,7 @@ public final class ScriptRepository implements ModPeScriptSource {
                 while ((count = in.read(buffer)) != -1) {
                     total += count;
                     if (total > MAX_SCRIPT_BYTES) {
-                        throw new IOException("Script exceeds 1 MiB limit");
+                        throw new IOException("Script exceeds 256 KiB limit");
                     }
                     out.write(buffer, 0, count);
                 }
@@ -161,7 +163,7 @@ public final class ScriptRepository implements ModPeScriptSource {
         }
         // Store one canonical extension so .JS imports also appear in the script list.
         name = name.substring(0, name.length() - 3) + ".js";
-        if (!name.matches("[A-Za-z0-9_. -]+\\.js")) {
+        if (!SafeFileNames.isSafe(name)) {
             throw new IOException("Only simple .js filenames are allowed");
         }
         return name;
