@@ -231,17 +231,27 @@ public final class WorldBackupActivity extends Activity {
             Set<String> restoredPaths = new HashSet<>();
             Set<String> restoredFiles = new HashSet<>();
             Set<String> restoredDirectories = new HashSet<>();
-            try (InputStream raw = getContentResolver().openInputStream(source);
+            int entryCount = 0;
+            try (InputStream raw = WorldArchivePathValidator.requireStream(
+                         getContentResolver().openInputStream(source));
                  ZipInputStream zip = new ZipInputStream(raw)) {
-                if (raw == null) throw new java.io.IOException("Cannot read ZIP.");
                 ZipEntry entry;
                 byte[] buf = new byte[32768];
                 while ((entry = zip.getNextEntry()) != null) {
+                    WorldArchivePathValidator.requireEntryCount(++entryCount);
                     String originalPath = entry.getName();
                     boolean directoryEntry = entry.isDirectory() || originalPath.endsWith("/");
                     String cleanPath = WorldArchivePathValidator.record(
                             originalPath, directoryEntry, restoredPaths, restoredFiles, restoredDirectories);
                     String path = directoryEntry ? cleanPath + "/" : cleanPath;
+                    if (directoryEntry) {
+                        int n;
+                        while ((n = zip.read(buf)) != -1) {
+                            total += n;
+                            if (total > MAX_RESTORE_BYTES)
+                                throw new java.io.IOException("ZIP exceeds 1 GiB restore limit.");
+                        }
+                    }
                     if (!stripPrefix.isEmpty()) {
                         if (!path.startsWith(stripPrefix))
                             throw new java.io.IOException("ZIP structure changed during restore.");
@@ -308,9 +318,9 @@ public final class WorldBackupActivity extends Activity {
         boolean nestedLevelDat = false;
         long total = 0;
         int entryCount = 0;
-        try (InputStream raw = getContentResolver().openInputStream(source);
+        try (InputStream raw = WorldArchivePathValidator.requireStream(
+                     getContentResolver().openInputStream(source));
              ZipInputStream zip = new ZipInputStream(raw)) {
-            if (raw == null) throw new java.io.IOException("Cannot read ZIP or .mcworld file.");
             ZipEntry entry;
             byte[] buffer = new byte[32768];
             while ((entry = zip.getNextEntry()) != null) {
@@ -318,8 +328,7 @@ public final class WorldBackupActivity extends Activity {
                 boolean directoryEntry = entry.isDirectory() || path.endsWith("/");
                 String clean = WorldArchivePathValidator.record(
                         path, directoryEntry, seenEntries, fileEntries, directoryEntries);
-                if (++entryCount > 50000)
-                    throw new java.io.IOException("ZIP contains too many entries (limit: 50,000).");
+                WorldArchivePathValidator.requireEntryCount(++entryCount);
                 int slash = clean.indexOf("/");
                 if (slash < 0) {
                     if (entry.isDirectory()) {

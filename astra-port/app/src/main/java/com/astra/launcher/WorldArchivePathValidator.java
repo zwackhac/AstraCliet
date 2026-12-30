@@ -1,10 +1,13 @@
 package com.astra.launcher;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.Set;
 
 /** Validates ZIP paths and rejects file/directory collisions before extraction. */
 public final class WorldArchivePathValidator {
+    static final int MAX_ENTRIES = 50_000;
+
     private WorldArchivePathValidator() { }
 
     /**
@@ -66,6 +69,19 @@ public final class WorldArchivePathValidator {
                     + ReportText.oneLine(name));
         }
         return name;
+    }
+
+    /** Call for every entry, on every pass: the source may change between reads. */
+    static void requireEntryCount(int count) throws IOException {
+        if (count > MAX_ENTRIES) {
+            throw new IOException("ZIP contains too many entries (limit: 50,000).");
+        }
+    }
+
+    /** A document provider may return no stream; check before wrapping it. */
+    static InputStream requireStream(InputStream stream) throws IOException {
+        if (stream == null) throw new IOException("Cannot read ZIP or .mcworld file.");
+        return stream;
     }
 
     private static void rejectFileAncestor(String path, Set<String> filePaths) throws IOException {
