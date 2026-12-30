@@ -4,6 +4,7 @@
 
 #include <cstdint>
 #include <cstring>
+#include <limits>
 #include <sys/mman.h>
 #include <unistd.h>
 #include <vector>
@@ -46,6 +47,17 @@ bool runPatchEngineSelfTest() {
                 && std::memcmp(bytes + offset, original.data(),
                                original.size()) == 0;
     }
+
+    // Reject a base + size range that would wrap uintptr_t before touching memory.
+    auto* nearAddressLimit = reinterpret_cast<std::uint8_t*>(
+            std::numeric_limits<std::uintptr_t>::max() - 3U);
+    const std::vector<Patch> baseOverflowSet{
+        Patch{0, std::vector<std::uint8_t>{0x10},
+              std::vector<std::uint8_t>{0x11}}
+    };
+    const PatchResult baseOverflow = applyPatches(
+            nearAddressLimit, 8, baseOverflowSet, PROT_READ | PROT_WRITE);
+    const bool baseOverflowRejected = baseOverflow == PatchResult::OutOfRange;
 
     // Negative-path checks must fail closed without changing the target bytes.
     const std::vector<Patch> emptySet{
@@ -96,7 +108,7 @@ bool runPatchEngineSelfTest() {
             && std::memcmp(bytes + offset, original.data(), original.size()) == 0;
 
     const bool unmapped = munmap(memory, static_cast<std::size_t>(pageSize)) == 0;
-    return replacementPresent && restored && emptyPatchRejected
+    return replacementPresent && restored && baseOverflowRejected && emptyPatchRejected
             && sizeMismatchRejected && mismatchRejected && outOfRangeRejected
             && overlapRejected && unmapped;
 }
