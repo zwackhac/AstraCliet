@@ -63,7 +63,10 @@ public final class ModPeEventSourceController {
             }
             bridge.stop();
             stopped = true;
-            List<String> errors = new ArrayList<>(sourceErrors);
+            List<String> errors;
+            synchronized (sourceErrors) {
+                errors = new ArrayList<>(sourceErrors);
+            }
             errors.add("Event source start failed: " + describe(error));
             return new StartReport(runtimeReport, errors);
         }
@@ -127,7 +130,19 @@ public final class ModPeEventSourceController {
 
         StartReport(ModPeRuntimeController.StartReport runtime, List<String> errors) {
             this.runtime = runtime;
-            this.errors = Collections.unmodifiableList(new ArrayList<>(errors));
+            List<String> bounded = new ArrayList<>();
+            if (errors != null) {
+                for (String error : errors) {
+                    if (bounded.size() >= MAX_SOURCE_ERRORS) break;
+                    String safe = error == null || error.trim().isEmpty()
+                            ? "Unknown event source error" : error;
+                    if (safe.length() > MAX_ERROR_CHARS) {
+                        safe = safe.substring(0, MAX_ERROR_CHARS - 1) + "…";
+                    }
+                    bounded.add(safe);
+                }
+            }
+            this.errors = Collections.unmodifiableList(bounded);
         }
 
         public boolean hasErrors() {
