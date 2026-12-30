@@ -11,6 +11,9 @@ import java.util.Map;
  * callbacks out to enabled scripts. It supplies no game access itself.
  */
 public final class ModPeScriptManager {
+    public static final int MAX_REGISTERED_SCRIPTS = 64;
+    private static final int MAX_REPORTED_ERRORS = 100;
+    private static final int MAX_ERROR_CHARS = 512;
     private final ModPeApi.Host host;
     private final Map<String, ModPeScriptSession> sessions = new LinkedHashMap<>();
     private boolean closed;
@@ -24,6 +27,9 @@ public final class ModPeScriptManager {
         ensureOpen();
         if (scriptId == null || scriptId.trim().isEmpty()) {
             throw new IllegalArgumentException("Script id is required");
+        }
+        if (!sessions.containsKey(scriptId) && sessions.size() >= MAX_REGISTERED_SCRIPTS) {
+            throw new IllegalStateException("Script limit reached (64)");
         }
         ModPeScriptSession candidate = new ModPeScriptSession(scriptId, host);
         candidate.load(source);
@@ -54,7 +60,7 @@ public final class ModPeScriptManager {
             } catch (RuntimeException error) {
                 failed++;
                 String detail = error.getMessage();
-                errors.add(entry.getKey() + ": "
+                addBoundedError(errors, entry.getKey() + ": "
                         + (detail == null ? error.getClass().getSimpleName() : detail));
             }
         }
@@ -72,6 +78,16 @@ public final class ModPeScriptManager {
         sessions.clear();
     }
 
+    private static void addBoundedError(List<String> errors, String message) {
+        if (errors.size() >= MAX_REPORTED_ERRORS) return;
+        String safe = message == null || message.trim().isEmpty()
+                ? "Unknown script error" : message;
+        if (safe.length() > MAX_ERROR_CHARS) {
+            safe = safe.substring(0, MAX_ERROR_CHARS - 1) + "…";
+        }
+        errors.add(safe);
+    }
+
     private void ensureOpen() {
         if (closed) throw new IllegalStateException("Manager is closed");
     }
@@ -84,7 +100,11 @@ public final class ModPeScriptManager {
         DispatchReport(int invoked, int failed, List<String> errors) {
             this.invoked = invoked;
             this.failed = failed;
-            this.errors = Collections.unmodifiableList(new ArrayList<>(errors));
+            List<String> bounded = new ArrayList<>();
+            if (errors != null) {
+                for (String error : errors) addBoundedError(bounded, error);
+            }
+            this.errors = Collections.unmodifiableList(bounded);
         }
 
         public boolean hasErrors() {
