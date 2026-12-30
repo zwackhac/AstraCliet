@@ -16,7 +16,7 @@ import java.util.zip.ZipOutputStream;
 import static org.junit.Assert.*;
 
 public final class WorldRestoreTest {
-    /** In-memory storage that can rename, refuse to write, or refuse to delete. */
+    /** In-memory storage that can rename, refuse to write, or fail during cleanup. */
     private static final class Fake implements WorldRestore.Node {
         final String name;
         final boolean directory;
@@ -27,6 +27,8 @@ public final class WorldRestoreTest {
         String rename;
         String failWrite;
         String failDelete;
+        String throwChildren;
+        String throwDelete;
 
         Fake() { name = "worlds"; directory = true; parent = null; root = this; }
 
@@ -54,8 +56,12 @@ public final class WorldRestoreTest {
             if (name.equals(root.failWrite)) throw new IOException("disk full");
             return data;
         }
-        @Override public WorldRestore.Node[] children() { return items.toArray(new Fake[0]); }
+        @Override public WorldRestore.Node[] children() {
+            if (name.equals(root.throwChildren)) throw new IllegalStateException("provider listing failed");
+            return items.toArray(new Fake[0]);
+        }
         @Override public boolean delete() {
+            if (name.equals(root.throwDelete)) throw new IllegalStateException("provider delete failed");
             if (name.equals(root.failDelete)) return false;
             return parent.items.remove(this);
         }
@@ -143,7 +149,7 @@ public final class WorldRestoreTest {
     @Test
     public void unsafePathSizeLimitAndMissingLevelDatCleanUp() throws Exception {
         for (ZipInputStream bad : new ZipInputStream[]{
-                zip("level.dat", "../escape"), zip("level.dat", new String(new char[2000]).replace('\0', 'a')),
+                zip("level.dat", "../escape"), zip("level.dat", new String(new char[2000]).replace('\\0', 'a')),
                 zip("other.txt")}) {
             Fake worlds = storage();
             failure(worlds, bad);
@@ -157,5 +163,25 @@ public final class WorldRestoreTest {
         worlds.failWrite = "b";
         worlds.failDelete = "a";
         assertTrue(failure(worlds, zip("level.dat", "a", "b")).contains("Cleanup was incomplete"));
+    }
+
+    @Test
+    public void childListingExceptionDoesNotHideRestoreFailure() throws Exception {
+        Fake worlds = storage();
+        worlds.failWrite = "b";
+        worlds.throwChildren = "Restored-1";
+        assertEquals("disk full", failure(worlds, zip("level.dat", "b")));
+        assertOnlyExistingWorld(worlds);
+    }
+
+    @Test
+    public void deleteExceptionIsReportedWithoutTouchingOriginalWorld() throws Exception {
+        Fake worlds = storage();
+        worlds.failWrite = "b";
+        worlds.throwDelete = "Restored-1";
+        String message = failure(worlds, zip("level.dat", "b"));
+        assertTrue(message.contains("disk full"));
+        assertTrue(message.contains("Cleanup was incomplete"));
+        assertOnlyExistingWorld(worlds);
     }
 }
