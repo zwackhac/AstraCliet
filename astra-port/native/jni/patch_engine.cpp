@@ -4,15 +4,31 @@
 #include <unistd.h>
 #include <cstring>
 #include <utility>
+#include <limits>
 
 namespace astra {
 namespace {
 
 bool writeBytes(std::uint8_t* at, const std::vector<std::uint8_t>& bytes, int prot) {
-    const auto page = static_cast<std::uintptr_t>(sysconf(_SC_PAGESIZE));
+    if (at == nullptr || bytes.empty()) return false;
+
+    const long pageSize = sysconf(_SC_PAGESIZE);
+    if (pageSize <= 0) return false;
+
+    const auto page = static_cast<std::uintptr_t>(pageSize);
+    // The alignment mask below is valid only for power-of-two page sizes.
+    if ((page & (page - 1)) != 0) return false;
+
     const auto address = reinterpret_cast<std::uintptr_t>(at);
+    if (bytes.size() > std::numeric_limits<std::uintptr_t>::max() - address) {
+        return false;
+    }
+
+    const auto end = address + bytes.size();
     const auto start = address & ~(page - 1);
-    const std::size_t length = address + bytes.size() - start;
+    if (end <= start) return false;
+
+    const std::size_t length = static_cast<std::size_t>(end - start);
     void* region = reinterpret_cast<void*>(start);
     if (mprotect(region, length, PROT_READ | PROT_WRITE) != 0) return false;
     std::memcpy(at, bytes.data(), bytes.size());
