@@ -74,6 +74,30 @@ public final class ModPeRuntimeControllerTest {
         }
     }
 
+    @Test
+    public void startupReportCapsErrorsFromLargeBrokenLibrary() {
+        ModPeScriptSource source = new ModPeScriptSource() {
+            @Override public List<ScriptDescriptor> listScripts() {
+                List<ScriptDescriptor> result = new ArrayList<>();
+                for (int i = 0; i < 150; i++) {
+                    result.add(new ScriptDescriptor("broken-" + i + ".js",
+                            new File("broken-" + i + ".js"), true));
+                }
+                return result;
+            }
+            @Override public String readSource(String id) throws IOException {
+                throw new IOException(new String(new char[700]).replace('\\0', 'x'));
+            }
+        };
+        ModPeRuntimeController controller = new ModPeRuntimeController(source, new RecordingHost());
+        ModPeRuntimeController.StartReport report = controller.startEnabledScripts();
+        assertEquals(0, report.loaded);
+        assertEquals(100, report.errors.size());
+        assertEquals(512, report.errors.get(0).length());
+        assertTrue(report.errors.get(0).endsWith("…"));
+        controller.stop();
+    }
+
     private static class FakeSource implements ModPeScriptSource {
         @Override public List<ScriptDescriptor> listScripts() {
             return Arrays.asList(
