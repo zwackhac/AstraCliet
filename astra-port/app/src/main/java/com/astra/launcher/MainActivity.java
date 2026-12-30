@@ -13,12 +13,14 @@ import android.widget.TextView;
 
 public final class MainActivity extends Activity {
     private static final String MINECRAFT_PACKAGE = "com.mojang.minecraftpe";
-    private static final int BG = 0xFF0B1020;
-    private static final int PANEL = 0xFF151E32;
-    private static final int PANEL_ALT = 0xFF1B2942;
+    private static final int BG = 0xFF090716;
+    private static final int PANEL = 0xFF17132B;
+    private static final int PANEL_ALT = 0xFF211A3D;
     private static final int TEXT = 0xFFF4F7FF;
-    private static final int MUTED = 0xFFAAB6CC;
-    private static final int ACCENT = 0xFF75E0C0;
+    private static final int MUTED = 0xFFAAA0C4;
+    private static final int ACCENT = 0xFFB56CFF;
+    private static final int BLUE = 0xFF8D8BFF;
+    private static final int LINE = 0xFF3A2C5B;
 
     private TextView gameStatus;
     private TextView gameDetail;
@@ -30,132 +32,129 @@ public final class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
 
+        LinearLayout shell = new LinearLayout(this);
+        shell.setOrientation(LinearLayout.HORIZONTAL);
+        shell.setBackgroundColor(BG);
+
+        LinearLayout sidebar = new LinearLayout(this);
+        sidebar.setOrientation(LinearLayout.VERTICAL);
+        sidebar.setPadding(dp(15), dp(18), dp(12), dp(16));
+        sidebar.setBackground(round(0xFF120D25, 0));
+        shell.addView(sidebar, new LinearLayout.LayoutParams(dp(174), -1));
+        LinearLayout brandRow = new LinearLayout(this);
+        brandRow.setGravity(Gravity.CENTER_VERTICAL);
+        TextView mark = text("A", 20, BG, true);
+        mark.setGravity(Gravity.CENTER);
+        mark.setBackground(round(ACCENT, 12));
+        brandRow.addView(mark, new LinearLayout.LayoutParams(dp(38), dp(38)));
+        TextView brand = text("ASTRA", 20, TEXT, true);
+        LinearLayout.LayoutParams bp = wrap(); bp.leftMargin = dp(9);
+        brandRow.addView(brand, bp);
+        sidebar.addView(brandRow, matchWrap());
+        TextView sub = text("BEDROCK TOOLKIT", 9, MUTED, true);
+        LinearLayout.LayoutParams sp = matchWrap(); sp.topMargin = dp(5);
+        sidebar.addView(sub, sp);
+        TextView nav = text("WORKSPACE", 9, MUTED, true);
+        LinearLayout.LayoutParams np = matchWrap(); np.topMargin = dp(32); np.bottomMargin = dp(10);
+        sidebar.addView(nav, np);
+        sidebar.addView(navItem("⌂   Dashboard", true, v -> {}), matchWrap());
+        sidebar.addView(navItem("▣   Manage", false, v -> startActivity(new Intent(this, VersionManagerActivity.class))), matchWrap());
+        sidebar.addView(navItem("◇   Packs", false, v -> startActivity(new Intent(this, PackManagerActivity.class))), matchWrap());
+        sidebar.addView(navItem("◫   World Backup", false, v -> startActivity(new Intent(this, WorldBackupActivity.class))), matchWrap());
+        sidebar.addView(navItem("⌘   Scripts", false, v -> startActivity(new Intent(this, ScriptManagerActivity.class))), matchWrap());
+        sidebar.addView(navItem("◎   Inspection", false, v -> inspectInstalledMinecraft()), matchWrap());
+        sidebar.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1));
+        sidebar.addView(text("ASTRA CLIENT  •  ARM", 8, MUTED, true), matchWrap());
+
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
-        scroll.setBackgroundColor(BG);
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(22), dp(17), dp(22), dp(20));
+        scroll.addView(content);
+        shell.addView(scroll, new LinearLayout.LayoutParams(0, -1, 1));
 
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(22), dp(16), dp(22), dp(22));
-        scroll.addView(root);
+        LinearLayout header = new LinearLayout(this);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.addView(text("Dashboard", 23, TEXT, true), new LinearLayout.LayoutParams(0, -2, 1));
+        TextView mode = text("●  LANDSCAPE MODE", 9, ACCENT, true);
+        mode.setPadding(dp(11), dp(8), dp(11), dp(8)); mode.setBackground(round(PANEL_ALT, 18));
+        header.addView(mode, wrap());
+        content.addView(header, matchWrap());
+        TextView intro = text("Your Minecraft Bedrock workspace", 11, MUTED, false);
+        LinearLayout.LayoutParams ip = matchWrap(); ip.topMargin = dp(3); content.addView(intro, ip);
 
-        TextView brand = text("ASTRA", 27, TEXT, true);
-        root.addView(brand, matchWrap());
+        LinearLayout hero = panel(0xFF21143B);
+        hero.setOrientation(LinearLayout.HORIZONTAL); hero.setGravity(Gravity.CENTER_VERTICAL);
+        hero.setPadding(dp(20), dp(16), dp(20), dp(16));
+        LinearLayout.LayoutParams hp = matchWrap(); hp.topMargin = dp(17); content.addView(hero, hp);
+        LinearLayout info = new LinearLayout(this); info.setOrientation(LinearLayout.VERTICAL);
+        hero.addView(info, new LinearLayout.LayoutParams(0, -2, 1));
+        info.addView(text("ASTRA GAME CENTER  /  YOUR DEVICE", 9, ACCENT, true), matchWrap());
+        TextView game = text("Minecraft Bedrock Edition", 23, TEXT, true);
+        LinearLayout.LayoutParams gp = matchWrap(); gp.topMargin = dp(7); info.addView(game, gp);
+        gameStatus = text("CHECKING INSTALLATION…", 10, ACCENT, true);
+        LinearLayout.LayoutParams st = matchWrap(); st.topMargin = dp(9); info.addView(gameStatus, st);
+        gameDetail = text("Checking whether Minecraft is installed on this device.", 10, MUTED, false);
+        LinearLayout.LayoutParams dt = matchWrap(); dt.topMargin = dp(3); info.addView(gameDetail, dt);
+        launchButton = actionCard("▶  PLAY MINECRAFT", "Launch Bedrock Edition", ACCENT, v -> launchMinecraft());
+        LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(dp(190), dp(66)); pp.leftMargin = dp(18);
+        hero.addView(launchButton, pp);
 
-        TextView subtitle = text("BEDROCK LAUNCHER  /  ARMv7 EDITION", 11, MUTED, true);
-        LinearLayout.LayoutParams subParams = matchWrap();
-        subParams.topMargin = dp(3);
-        root.addView(subtitle, subParams);
+        section(content, "QUICK ACCESS", "Manage your content");
+        LinearLayout quick = new LinearLayout(this); quick.setOrientation(LinearLayout.HORIZONTAL);
+        content.addView(quick, matchWrap());
+        quick.addView(actionCard("▣  Manage", "Versions & scripts", PANEL_ALT, v -> startActivity(new Intent(this, VersionManagerActivity.class))), new LinearLayout.LayoutParams(0, dp(76), 1));
+        addHorizontalGap(quick, 9);
+        quick.addView(actionCard("◎  Inspection", "APK & native checks", PANEL_ALT, v -> inspectInstalledMinecraft()), new LinearLayout.LayoutParams(0, dp(76), 1));
+        addHorizontalGap(quick, 9);
+        quick.addView(actionCard("◫  Backup", "Worlds & restore", PANEL_ALT, v -> startActivity(new Intent(this, WorldBackupActivity.class))), new LinearLayout.LayoutParams(0, dp(76), 1));
+        addHorizontalGap(quick, 9);
+        quick.addView(actionCard("▤  Reports", "Export evidence", PANEL_ALT, v -> exportEvidence("json")), new LinearLayout.LayoutParams(0, dp(76), 1));
 
-        LinearLayout hero = panel(PANEL);
-        LinearLayout.LayoutParams heroParams = matchWrap();
-        heroParams.topMargin = dp(18);
-        root.addView(hero, heroParams);
+        section(content, "LIBRARY", "Recent worlds");
+        LinearLayout recent = panel(PANEL); recent.setOrientation(LinearLayout.HORIZONTAL); recent.setGravity(Gravity.CENTER_VERTICAL);
+        recent.addView(text("◈", 24, ACCENT, true), new LinearLayout.LayoutParams(dp(42), -2));
+        LinearLayout recentInfo = new LinearLayout(this); recentInfo.setOrientation(LinearLayout.VERTICAL);
+        recentInfo.addView(text("World library", 13, TEXT, true), matchWrap());
+        TextView hint = text("Connect your minecraftWorlds folder to view and back up worlds.", 10, MUTED, false);
+        LinearLayout.LayoutParams hintp = matchWrap(); hintp.topMargin = dp(3); recentInfo.addView(hint, hintp);
+        recent.addView(recentInfo, new LinearLayout.LayoutParams(0, -2, 1));
+        recent.addView(text("OPEN  →", 9, ACCENT, true), wrap());
+        recent.setClickable(true); recent.setFocusable(true);
+        recent.setOnClickListener(v -> startActivity(new Intent(this, WorldBackupActivity.class)));
+        content.addView(recent, matchWrap());
 
-        TextView heroEyebrow = text("YOUR GAME", 11, ACCENT, true);
-        hero.addView(heroEyebrow, matchWrap());
+        section(content, "TOOLS", "Inspection & reports");
+        LinearLayout tools = new LinearLayout(this); tools.setOrientation(LinearLayout.HORIZONTAL);
+        content.addView(tools, matchWrap());
+        tools.addView(actionCard("Inspect native library", "Choose libminecraftpe.so for offline checks", PANEL, v -> chooseNativeLibraryForInspection()), new LinearLayout.LayoutParams(0, dp(68), 1));
+        addHorizontalGap(tools, 9);
+        tools.addView(actionCard("Inspect APK / ZIP", "Review APK and native bundle metadata", PANEL, v -> chooseApkForInspection()), new LinearLayout.LayoutParams(0, dp(68), 1));
+        diagnosticsOutput = text("Diagnostics reports will appear here when requested.", 10, MUTED, false);
+        diagnosticsOutput.setPadding(dp(13), dp(10), dp(13), dp(10));
+        diagnosticsOutput.setBackground(outlined(PANEL, LINE, 12));
+        LinearLayout.LayoutParams op = matchWrap(); op.topMargin = dp(12); content.addView(diagnosticsOutput, op);
 
-        TextView heroTitle = text("Minecraft Bedrock", 22, TEXT, true);
-        LinearLayout.LayoutParams heroTitleParams = matchWrap();
-        heroTitleParams.topMargin = dp(7);
-        hero.addView(heroTitle, heroTitleParams);
-
-        gameStatus = text("CHECKING INSTALLATION…", 12, ACCENT, true);
-        LinearLayout.LayoutParams stateParams = matchWrap();
-        stateParams.topMargin = dp(8);
-        hero.addView(gameStatus, stateParams);
-
-        gameDetail = text("Checking whether Minecraft is installed on this device.", 12, MUTED, false);
-        LinearLayout.LayoutParams detailParams = matchWrap();
-        detailParams.topMargin = dp(4);
-        hero.addView(gameDetail, detailParams);
-
-        launchButton = actionCard("▶   PLAY MINECRAFT", "Launch the installed Bedrock game", ACCENT,
-                view -> launchMinecraft());
-        LinearLayout.LayoutParams playParams = matchWrap();
-        playParams.topMargin = dp(12);
-        root.addView(launchButton, playParams);
-
-        TextView toolsHeading = text("YOUR TOOLS", 13, TEXT, true);
-        LinearLayout.LayoutParams toolsHeadingParams = matchWrap();
-        toolsHeadingParams.topMargin = dp(18);
-        root.addView(toolsHeading, toolsHeadingParams);
-
-        root.addView(actionCard("VERSION MANAGER", "Inspect installed and local Minecraft APK versions", PANEL_ALT,
-                view -> startActivity(new Intent(this, VersionManagerActivity.class))), matchWrap());
-
-        root.addView(actionCard("MODPE SCRIPT MANAGER", "Manage and inspect local scripts", PANEL_ALT,
-                view -> startActivity(new Intent(this, ScriptManagerActivity.class))), matchWrap());
-
-        LinearLayout.LayoutParams worldParams = matchWrap();
-        worldParams.topMargin = dp(8);
-        root.addView(actionCard("WORLD BACKUP / RESTORE", "Export worlds to ZIP and restore a separate copy", PANEL_ALT,
-                view -> startActivity(new Intent(this, WorldBackupActivity.class))), worldParams);
-
-        LinearLayout.LayoutParams packParams = matchWrap();
-        packParams.topMargin = dp(8);
-        root.addView(actionCard("RESOURCE / BEHAVIOR PACKS", "Browse supported local pack tools", PANEL_ALT,
-                view -> startActivity(new Intent(this, PackManagerActivity.class))), packParams);
-
-        TextView diagnosticsHeading = text("DIAGNOSTICS", 13, TEXT, true);
-        LinearLayout.LayoutParams diagHeadingParams = matchWrap();
-        diagHeadingParams.topMargin = dp(18);
-        root.addView(diagnosticsHeading, diagHeadingParams);
-
-        root.addView(actionCard("Analyze installed MCBE", "Read-only package and library inspection", PANEL,
-                view -> inspectInstalledMinecraft()), matchWrap());
-
-        LinearLayout.LayoutParams nativeParams = matchWrap();
-        nativeParams.topMargin = dp(8);
-        root.addView(actionCard("Inspect libminecraftpe.so", "Select a library for offline inspection", PANEL,
-                view -> chooseNativeLibraryForInspection()), nativeParams);
-
-        LinearLayout.LayoutParams bundleParams = matchWrap();
-        bundleParams.topMargin = dp(8);
-        root.addView(actionCard("Inspect native bundle ZIP",
-                "Scan .so libraries, verify ELF ABI, and safely extract verified files",
-                PANEL, view -> chooseNativeBundleForInspection()), bundleParams);
-
-        LinearLayout.LayoutParams apkParams = matchWrap();
-        apkParams.topMargin = dp(8);
-        root.addView(actionCard("Inspect MCPE APK", "Offline APK inspection only", PANEL,
-                view -> chooseApkForInspection()), apkParams);
-
-        LinearLayout.LayoutParams exportJsonParams = matchWrap();
-        exportJsonParams.topMargin = dp(8);
-        root.addView(actionCard("Export build evidence (JSON)",
-                "Save structured metadata, hashes, ABI and review status",
-                PANEL_ALT, view -> exportEvidence("json")), exportJsonParams);
-
-        LinearLayout.LayoutParams exportTextParams = matchWrap();
-        exportTextParams.topMargin = dp(8);
-        root.addView(actionCard("Export build evidence (TXT)",
-                "Save a readable copy of the latest inspection report",
-                PANEL_ALT, view -> exportEvidence("txt")), exportTextParams);
-
-        diagnosticsOutput = text("Diagnostics reports will appear here when requested.", 11, MUTED, false);
-        diagnosticsOutput.setPadding(dp(12), dp(10), dp(12), dp(10));
-        diagnosticsOutput.setBackground(round(PANEL, 12));
-        LinearLayout.LayoutParams outputParams = matchWrap();
-        outputParams.topMargin = dp(8);
-        root.addView(diagnosticsOutput, outputParams);
-
-        TextView footer = text("ASTRA  •  COMMUNITY PORT", 10, MUTED, true);
-        footer.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams footerParams = matchWrap();
-        footerParams.topMargin = dp(18);
-        root.addView(footer, footerParams);
-
-        setContentView(scroll);
+        setContentView(shell);
         boolean nativeReady = NativeEngineBridge.initialize();
-        showDiagnostic("ASTRA NATIVE DIAGNOSTICS\n"
-                + (nativeReady ? NativeEngineBridge.getStatus()
-                : "Astra native engine core: initialization failed or unavailable"));
+        showDiagnostic("ASTRA NATIVE DIAGNOSTICS\n" + (nativeReady ? NativeEngineBridge.getStatus() : "Astra native engine core: initialization failed or unavailable"));
         refreshInstallState();
+    }
+
+    private View navItem(String label, boolean selected, View.OnClickListener listener) {
+        TextView item = text(label, 11, selected ? TEXT : MUTED, selected);
+        item.setPadding(dp(10), dp(11), dp(7), dp(11));
+        item.setBackground(round(selected ? PANEL_ALT : 0x0017132B, 9));
+        item.setClickable(true); item.setFocusable(true); item.setOnClickListener(listener);
+        return item;
+    }
+
+    private void addHorizontalGap(LinearLayout root, int width) {
+        root.addView(new View(this), new LinearLayout.LayoutParams(dp(width), 1));
     }
 
     @Override
@@ -164,22 +163,53 @@ public final class MainActivity extends Activity {
         refreshInstallState();
     }
 
+    private void section(LinearLayout root, String eyebrow, String heading) {
+        LinearLayout block = new LinearLayout(this);
+        block.setOrientation(LinearLayout.VERTICAL);
+        TextView small = text(eyebrow, 9, ACCENT, true);
+        block.addView(small, matchWrap());
+        TextView title = text(heading, 15, TEXT, true);
+        LinearLayout.LayoutParams titleParams = matchWrap();
+        titleParams.topMargin = dp(2);
+        block.addView(title, titleParams);
+        LinearLayout.LayoutParams params = matchWrap();
+        params.topMargin = dp(15);
+        params.bottomMargin = dp(8);
+        root.addView(block, params);
+    }
+
+    private void addGap(LinearLayout root, int height) {
+        View gap = new View(this);
+        root.addView(gap, new LinearLayout.LayoutParams(1, dp(height)));
+    }
+
     private LinearLayout panel(int color) {
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setPadding(dp(16), dp(15), dp(16), dp(15));
+        layout.setPadding(dp(15), dp(14), dp(15), dp(14));
         layout.setBackground(round(color, 16));
         return layout;
     }
 
     private LinearLayout actionCard(String title, String detail, int color, View.OnClickListener listener) {
         LinearLayout card = panel(color);
-        TextView heading = text(title, 14, TEXT, true);
-        card.addView(heading, matchWrap());
-        TextView description = text(detail, 11, MUTED, false);
-        LinearLayout.LayoutParams descriptionParams = matchWrap();
-        descriptionParams.topMargin = dp(4);
-        card.addView(description, descriptionParams);
+        card.setGravity(Gravity.CENTER_VERTICAL);
+        if (color == ACCENT) {
+            TextView heading = text(title, 15, BG, true);
+            card.addView(heading, matchWrap());
+            TextView description = text(detail, 11, 0xFF18382F, true);
+            LinearLayout.LayoutParams desc = matchWrap();
+            desc.topMargin = dp(4);
+            card.addView(description, desc);
+        } else {
+            TextView heading = text(title, 14, TEXT, true);
+            card.addView(heading, matchWrap());
+            TextView description = text(detail, 11, MUTED, false);
+            LinearLayout.LayoutParams desc = matchWrap();
+            desc.topMargin = dp(5);
+            card.addView(description, desc);
+        }
+        card.setMinimumHeight(dp(64));
         card.setClickable(true);
         card.setFocusable(true);
         card.setOnClickListener(listener);
@@ -202,9 +232,21 @@ public final class MainActivity extends Activity {
         return shape;
     }
 
+    private GradientDrawable outlined(int color, int stroke, int radius) {
+        GradientDrawable shape = round(color, radius);
+        shape.setStroke(dp(1), stroke);
+        return shape;
+    }
+
     private LinearLayout.LayoutParams matchWrap() {
         return new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+    }
+
+    private LinearLayout.LayoutParams wrap() {
+        return new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT);
     }
 
