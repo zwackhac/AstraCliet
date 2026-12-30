@@ -2,7 +2,7 @@ name: ASTRA Android ARMv7 APK
 
 on:
   push:
-    branches: ["port/**"]
+    branches: ["port/**", "feature/**"]
   pull_request:
     branches: ["main"]
   workflow_dispatch:
