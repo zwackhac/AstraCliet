@@ -40,6 +40,7 @@ public class ElfSectionInspectorTest {
         b.putShort(16, (short) 3);
         b.putShort(18, (short) 40); // EM_ARM
         b.putInt(20, 1);
+        b.putShort(40, (short) 52); // ELF32 header size
         b.putInt(32, 52); // section-header table
         b.putShort(46, (short) 40);
         b.putShort(48, (short) 2);
