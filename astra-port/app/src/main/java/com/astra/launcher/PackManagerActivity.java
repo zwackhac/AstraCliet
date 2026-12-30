@@ -50,31 +50,37 @@ public final class PackManagerActivity extends Activity {
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(16), dp(12), dp(16), dp(12));
+        root.setPadding(dp(12), dp(8), dp(12), dp(8));
+        root.setBackgroundColor(0xFF0B1020);
 
         TextView title = new TextView(this);
         title.setText("ASTRA · Bedrock Pack Library");
-        title.setTextSize(22);
+        title.setTextSize(18);
+        title.setTextColor(0xFFF4F7FF);
         root.addView(title);
 
         Button behaviorButton = new Button(this);
         behaviorButton.setText("Connect Minecraft behavior_packs folder");
         behaviorButton.setOnClickListener(v -> choosePackFolder(REQUEST_BEHAVIOR_TREE));
+        styleButton(behaviorButton);
         root.addView(behaviorButton);
 
         Button resourceButton = new Button(this);
         resourceButton.setText("Connect Minecraft resource_packs folder");
         resourceButton.setOnClickListener(v -> choosePackFolder(REQUEST_RESOURCE_TREE));
+        styleButton(resourceButton);
         root.addView(resourceButton);
 
         Button scanButton = new Button(this);
         scanButton.setText("Auto-scan connected pack folders");
         scanButton.setOnClickListener(v -> scanConnectedPackFolders());
+        styleButton(scanButton);
         root.addView(scanButton);
 
         Button importButton = new Button(this);
         importButton.setText("Import .mcpack / .mcaddon manually");
         importButton.setOnClickListener(v -> importPack());
+        styleButton(importButton);
         root.addView(importButton);
 
         ScrollView scroll = new ScrollView(this);
@@ -85,14 +91,26 @@ public final class PackManagerActivity extends Activity {
 
         TextView logTitle = new TextView(this);
         logTitle.setText("Pack log");
-        logTitle.setTextSize(16);
+        logTitle.setTextSize(12);
+        logTitle.setTextColor(0xFFDCE5F5);
         root.addView(logTitle);
         ScrollView logScroll = new ScrollView(this);
         log = new TextView(this);
         log.setText("Connect behavior_packs and resource_packs once. ASTRA will remember each granted folder and scan them automatically on later opens. Manual import remains available.");
         log.setTextIsSelectable(true);
+        log.setTextSize(10);
+        log.setTextColor(0xFFDCE5F5);
+        log.setPadding(dp(8), dp(7), dp(8), dp(7));
+        android.graphics.drawable.GradientDrawable logBg = new android.graphics.drawable.GradientDrawable();
+        logBg.setColor(0xFF151E32);
+        logBg.setCornerRadius(dp(5));
+        logBg.setStroke(dp(1), 0xFF34415B);
+        logScroll.setBackground(logBg);
+        logScroll.setFillViewport(true);
         logScroll.addView(log);
-        root.addView(logScroll, new LinearLayout.LayoutParams(-1, dp(100)));
+        LinearLayout.LayoutParams logParams = new LinearLayout.LayoutParams(-1, dp(76));
+        logParams.topMargin = dp(3);
+        root.addView(logScroll, logParams);
 
         setContentView(root);
         android.content.SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
@@ -289,19 +307,23 @@ public final class PackManagerActivity extends Activity {
             TextView details = new TextView(this);
             details.setText(pack.name + "\\n" + pack.type + " · " + pack.fileName
                     + "\\nVersion: " + pack.version + " · " + pack.manifestCount + " manifest(s)\\n" + pack.description);
-            details.setTextSize(14);
+            details.setTextSize(11);
+            details.setTextColor(0xFFDCE5F5);
             item.addView(details);
             LinearLayout actions = new LinearLayout(this);
             Button open = new Button(this);
             open.setText("Open in Minecraft");
+            styleButton(open);
             open.setOnClickListener(v -> openInMinecraft(pack.fileName));
             actions.addView(open, new LinearLayout.LayoutParams(0, -2, 1));
             Button export = new Button(this);
             export.setText("Export");
+            styleButton(export);
             export.setOnClickListener(v -> exportPack(pack.fileName));
             actions.addView(export, new LinearLayout.LayoutParams(0, -2, 1));
             Button delete = new Button(this);
             delete.setText("Delete");
+            styleButton(delete);
             delete.setOnClickListener(v -> {
                 try { repository.delete(pack.fileName); append("Deleted " + pack.fileName); refresh(); }
                 catch (Exception error) { append("Delete error: " + error.getMessage()); }
@@ -329,7 +351,16 @@ public final class PackManagerActivity extends Activity {
         }
     }
 
-    private void append(String message) { log.append("\\n" + message); }
+    private void styleButton(Button button) {
+        button.setTextSize(10);
+        button.setAllCaps(false);
+        button.setMinHeight(dp(36));
+        button.setMinimumHeight(dp(36));
+        button.setPadding(dp(6), dp(2), dp(6), dp(2));
+        button.setTextColor(0xFF171329);
+    }
+
+    private void append(String message) { log.append("\n" + message); }
     private int dp(int value) {
         return Math.round(value * getResources().getDisplayMetrics().density);
     }
