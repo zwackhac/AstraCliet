@@ -119,6 +119,19 @@ public final class ModPeEventSourceControllerTest {
     }
 
     @Test
+    public void startReportDefensivelyBoundsSuppliedDiagnostics() {
+        java.util.List<String> errors = new java.util.ArrayList<>();
+        for (int i = 0; i < 150; i++) errors.add(new String(new char[600]).replace('\\0', 'x'));
+        ModPeRuntimeController.StartReport runtime = new ModPeRuntimeController.StartReport(
+                0, 0, java.util.Collections.<String>emptyList());
+        ModPeEventSourceController.StartReport report =
+                new ModPeEventSourceController.StartReport(runtime, errors);
+        assertEquals(100, report.errors.size());
+        assertEquals(512, report.errors.get(0).length());
+        assertTrue(report.errors.get(0).endsWith("…"));
+    }
+
+    @Test
     public void nullEventIsRejectedAndRecordedAsSourceError() {
         FakeEventSource source = new FakeEventSource();
         ModPeEventSourceController controller = new ModPeEventSourceController(
