@@ -18,6 +18,8 @@ import java.util.Locale;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.List;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
@@ -134,6 +136,9 @@ public final class PackRepository {
         int manifestCount = 0;
         long expandedBytes = 0;
         int entryCount = 0;
+        Set<String> seenPaths = new HashSet<>();
+        Set<String> filePaths = new HashSet<>();
+        Set<String> directoryPaths = new HashSet<>();
         try (ZipInputStream zip = new ZipInputStream(new FileInputStream(archive))) {
             ZipEntry entry;
             byte[] buffer = new byte[8192];
@@ -142,8 +147,12 @@ public final class PackRepository {
                     throw new IOException("Archive contains too many entries");
                 }
                 String entryName = entry.getName();
-                if (!isSafeEntryPath(entryName)) {
-                    throw new IOException("Unsafe archive entry path");
+                try {
+                    WorldArchivePathValidator.record(entryName, entry.isDirectory(),
+                            seenPaths, filePaths, directoryPaths);
+                } catch (IOException invalidPath) {
+                    throw new IOException("Unsafe or conflicting archive entry path: "
+                            + entryName, invalidPath);
                 }
                 boolean isManifest = !entry.isDirectory()
                         && (entryName.equals("manifest.json")
@@ -200,13 +209,13 @@ public final class PackRepository {
     }
 
     static boolean isSafeEntryPath(String path) {
-        if (path == null || path.isEmpty() || path.startsWith("/")
-                || path.indexOf('\\') >= 0 || path.indexOf(':') >= 0) return false;
-        String[] segments = path.split("/");
-        for (String segment : segments) {
-            if ("..".equals(segment) || ".".equals(segment)) return false;
+        try {
+            WorldArchivePathValidator.record(path, path != null && path.endsWith("/"),
+                    new HashSet<>(), new HashSet<>(), new HashSet<>());
+            return true;
+        } catch (IOException invalidPath) {
+            return false;
         }
-        return true;
     }
 
     private File safeFile(String name) throws IOException {
