@@ -9,7 +9,8 @@
 namespace astra {
 namespace {
 
-// NotWritten: the target is unchanged. NotRestored: written, but `prot` could not be restored.
+// NotWritten: no bytes changed and original protection was restored.
+// NotRestored: protection could not be restored; bytes may or may not have changed.
 enum class Write { Ok, NotWritten, NotRestored };
 
 Write writeBytes(std::uint8_t* at, const std::vector<std::uint8_t>& bytes, int prot) {
@@ -35,8 +36,11 @@ Write writeBytes(std::uint8_t* at, const std::vector<std::uint8_t>& bytes, int p
     void* region = reinterpret_cast<void*>(start);
     if (mprotect(region, length, PROT_READ | PROT_WRITE) != 0) {
         // Linux may have changed the earlier pages of the range before failing.
-        mprotect(region, length, prot);
-        return Write::NotWritten;
+        // A failed range change may have partially affected earlier pages. If
+        // restoring the requested protection also fails, report an uncertain
+        // state so the caller performs rollback and surfaces failure if needed.
+        return mprotect(region, length, prot) == 0
+                ? Write::NotWritten : Write::NotRestored;
     }
     std::memcpy(at, bytes.data(), bytes.size());
     __builtin___clear_cache(reinterpret_cast<char*>(at),
