@@ -11,9 +11,10 @@ public class ElfIdentityInspectorTest {
         bytes[5] = (byte) encoding;
         bytes[6] = 1;
         int declaredHeaderSize = elfClass == 1 ? 52 : 64;
-        bytes[elfClass == 1 ? 40 : 52] = (byte) declaredHeaderSize;
-        bytes[elfClass == 1 ? 41 : 53] = (byte) (declaredHeaderSize >>> 8);
         boolean little = encoding == 1;
+        int headerSizeOffset = elfClass == 1 ? 40 : 52;
+        bytes[headerSizeOffset] = (byte) (little ? declaredHeaderSize : (declaredHeaderSize >>> 8));
+        bytes[headerSizeOffset + 1] = (byte) (little ? (declaredHeaderSize >>> 8) : declaredHeaderSize);
         bytes[16] = 3; bytes[17] = 0; // ET_DYN
         bytes[18] = (byte) (little ? machine : (machine >>> 8));
         bytes[19] = (byte) (little ? (machine >>> 8) : machine);
