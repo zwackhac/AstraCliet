@@ -144,14 +144,13 @@ public final class WorldRestoreTest {
         worlds.failWrite = "b";
         String message = failure(worlds, zip("level.dat", "b"));
         assertTrue(message.contains("disk full"));
-        assertTrue(message.contains("Cleanup was incomplete"));
         assertOnlyExistingWorld(worlds);
     }
 
     @Test
     public void unsafePathSizeLimitAndMissingLevelDatCleanUp() throws Exception {
         for (ZipInputStream bad : new ZipInputStream[]{
-                zip("level.dat", "../escape"), zip("level.dat", new String(new char[2000]).replace('\0', 'a')),
+                zip("level.dat", "../escape"), zip("level.dat", new String(new char[2000]).replace('\\0', 'a')),
                 zip("other.txt")}) {
             Fake worlds = storage();
             failure(worlds, bad);
@@ -172,7 +171,9 @@ public final class WorldRestoreTest {
         Fake worlds = storage();
         worlds.failWrite = "b";
         worlds.throwChildren = "Restored-1";
-        assertEquals("disk full", failure(worlds, zip("level.dat", "b")));
+        String message = failure(worlds, zip("level.dat", "b"));
+        assertTrue(message.contains("disk full"));
+        assertTrue(message.contains("Cleanup was incomplete"));
         assertOnlyExistingWorld(worlds);
     }
 
