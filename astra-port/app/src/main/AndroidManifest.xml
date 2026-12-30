@@ -20,14 +20,14 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/astra_file_paths" />
         </provider>
-        <activity android:name=".WorldBackupActivity" android:exported="false" android:screenOrientation="portrait" />
-        <activity android:name=".VersionManagerActivity" android:exported="false" android:screenOrientation="portrait" />
+        <activity android:name=".WorldBackupActivity" android:exported="false" android:screenOrientation="landscape" />
+        <activity android:name=".VersionManagerActivity" android:exported="false" android:screenOrientation="landscape" />
         <activity android:name=".PackManagerActivity" android:exported="false"
-            android:screenOrientation="portrait" />
+            android:screenOrientation="landscape" />
         <activity android:name=".ScriptManagerActivity" android:exported="false"
-            android:screenOrientation="portrait" />
+            android:screenOrientation="landscape" />
         <activity android:name=".MainActivity" android:exported="true"
-            android:screenOrientation="portrait">
+            android:screenOrientation="landscape">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
