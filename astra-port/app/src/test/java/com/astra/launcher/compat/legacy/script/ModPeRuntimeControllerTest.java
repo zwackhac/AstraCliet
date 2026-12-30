@@ -86,7 +86,7 @@ public final class ModPeRuntimeControllerTest {
                 return result;
             }
             @Override public String readSource(String id) throws IOException {
-                throw new IOException(new String(new char[700]).replace('\\0', 'x'));
+                throw new IOException(new String(new char[700]).replace('\0', 'x'));
             }
         };
         ModPeRuntimeController controller = new ModPeRuntimeController(source, new RecordingHost());
