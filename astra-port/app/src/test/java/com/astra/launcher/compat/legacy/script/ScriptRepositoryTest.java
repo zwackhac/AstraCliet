@@ -142,6 +142,26 @@ public final class ScriptRepositoryTest {
     }
 
     @Test
+    public void enforcesMaximumScriptLibraryCountAndAllowsReplacement() throws Exception {
+        ScriptRepository repository = repository();
+        for (int i = 0; i < ScriptRepository.MAX_SCRIPTS; i++) {
+            repository.importScript("script-" + i + ".js",
+                    new ByteArrayInputStream(new byte[0]));
+        }
+        assertEquals(64, repository.listScripts().size());
+        repository.importScript("script-0.js",
+                new ByteArrayInputStream("replacement".getBytes(StandardCharsets.UTF_8)));
+        assertEquals("replacement", repository.readSource("script-0.js"));
+        try {
+            repository.importScript("overflow.js", new ByteArrayInputStream(new byte[0]));
+            fail("Script library limit must be enforced");
+        } catch (IOException expected) {
+            assertTrue(expected.getMessage().contains("64"));
+        }
+        assertEquals(64, repository.listScripts().size());
+    }
+
+    @Test
     public void importLimitMatchesRuntimeLimitAndAllowsDownloadNames() throws Exception {
         java.io.File dir = java.nio.file.Files.createTempDirectory("scripts").toFile();
         ScriptRepository repository = new ScriptRepository(dir);
