@@ -163,7 +163,7 @@ public final class MainActivity extends Activity {
         if (recentWorldsContainer == null) return;
         recentWorldsContainer.removeAllViews();
         android.content.SharedPreferences prefs =
-                getSharedPreferences("astra_world_backup", MODE_PRIVATE);
+                getSharedPreferences(WorldBackupActivity.class.getSimpleName(), MODE_PRIVATE);
         String savedTree = prefs.getString("worlds_tree", null);
         if (savedTree == null || savedTree.trim().isEmpty()) {
             addWorldLibraryMessage("World library not connected",
@@ -178,6 +178,7 @@ public final class MainActivity extends Activity {
                 return;
             }
             DocumentFile[] entries = root.listFiles();
+            if (entries == null) entries = new DocumentFile[0];
             int shown = 0;
             for (DocumentFile entry : entries) {
                 if (!entry.isDirectory()) continue;
