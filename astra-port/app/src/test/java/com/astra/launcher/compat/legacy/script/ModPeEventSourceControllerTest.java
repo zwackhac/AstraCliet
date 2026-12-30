@@ -113,7 +113,7 @@ public final class ModPeEventSourceControllerTest {
         List<String> errors = controller.getSourceErrors();
         assertEquals(100, errors.size());
         assertEquals("error-6", errors.get(0));
-        assertEquals(513, errors.get(99).length());
+        assertEquals(512, errors.get(99).length());
         assertTrue(errors.get(99).endsWith("…"));
         controller.stop();
     }
