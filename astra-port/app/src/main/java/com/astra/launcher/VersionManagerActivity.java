@@ -32,11 +32,11 @@ public final class VersionManagerActivity extends Activity {
         scroll.setBackgroundColor(0xFF0B1020);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(20), dp(20), dp(20), dp(24));
+        root.setPadding(dp(12), dp(12), dp(12), dp(14));
         scroll.addView(root);
 
-        root.addView(label("VERSION MANAGER", 24, 0xFFF4F7FF, true));
-        TextView subtitle = label("Installed MCBE data loads automatically. No APK file selection is needed for the installed-game scan.", 13, 0xFFAAB6CC, false);
+        root.addView(label("VERSION MANAGER", 19, 0xFFF4F7FF, true));
+        TextView subtitle = label("Installed MCBE data loads automatically. No APK file selection is needed for the installed-game scan.", 11, 0xFFAAB6CC, false);
         LinearLayout.LayoutParams sub = params();
         sub.topMargin = dp(6);
         root.addView(subtitle, sub);
@@ -56,14 +56,20 @@ public final class VersionManagerActivity extends Activity {
         }, 8);
 
         report = label("Choose an action to inspect a game version.", 13, 0xFFDCE5F5, false);
-        report.setPadding(dp(14), dp(14), dp(14), dp(14));
+        report.setTextSize(11);
+        report.setPadding(dp(10), dp(9), dp(10), dp(9));
         android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
         bg.setColor(0xFF151E32);
-        bg.setCornerRadius(dp(14));
+        bg.setCornerRadius(dp(5));
+        bg.setStroke(dp(1), 0xFF34415B);
         report.setBackground(bg);
-        LinearLayout.LayoutParams reportParams = params();
-        reportParams.topMargin = dp(14);
-        root.addView(report, reportParams);
+        ScrollView reportScroll = new ScrollView(this);
+        reportScroll.setFillViewport(true);
+        reportScroll.setBackgroundColor(0xFF151E32);
+        reportScroll.addView(report);
+        LinearLayout.LayoutParams reportParams = new LinearLayout.LayoutParams(-1, dp(112));
+        reportParams.topMargin = dp(10);
+        root.addView(reportScroll, reportParams);
 
         TextView note = label("ASTRA never patches game files. Installing a selected APK goes through Android's installer.", 11, 0xFFAAB6CC, false);
         LinearLayout.LayoutParams noteParams = params();
@@ -259,7 +265,7 @@ public final class VersionManagerActivity extends Activity {
     private void addButton(LinearLayout root, String value, android.view.View.OnClickListener listener, int top) {
         Button button = button(value, listener);
         LinearLayout.LayoutParams p = params();
-        p.topMargin = dp(top);
+        p.topMargin = dp(Math.min(top, 8));
         root.addView(button, p);
     }
 
@@ -275,6 +281,11 @@ public final class VersionManagerActivity extends Activity {
     private Button button(String value, android.view.View.OnClickListener listener) {
         Button button = new Button(this);
         button.setText(value);
+        button.setTextSize(11);
+        button.setAllCaps(false);
+        button.setMinHeight(dp(38));
+        button.setMinimumHeight(dp(38));
+        button.setPadding(dp(8), dp(3), dp(8), dp(3));
         button.setOnClickListener(listener);
         return button;
     }
