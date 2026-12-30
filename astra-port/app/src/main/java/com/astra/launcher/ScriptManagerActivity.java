@@ -11,9 +11,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
-import com.astra.launcher.compat.legacy.script.ModPeApi;
-import com.astra.launcher.compat.legacy.script.ModPeRuntimeController;
-import com.astra.launcher.compat.legacy.script.ModPeRuntimeEventBridge;
+import com.astra.launcher.compat.legacy.script.ModPeRunner;
 import com.astra.launcher.compat.legacy.script.ScriptDescriptor;
 import com.astra.launcher.compat.legacy.script.ScriptRepository;
 
@@ -23,6 +21,8 @@ import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * Local ModPE script manager. The controller runs scripts in the launcher
@@ -39,7 +39,9 @@ public final class ScriptManagerActivity extends Activity {
     private Button stopAllButton;
     private final StringBuilder logBuffer = new StringBuilder();
     private static final int MAX_LOG_CHARS = 16 * 1024;
-    private ModPeRuntimeEventBridge runtimeBridge;
+    private TextView runtimeStatus;
+    private ExecutorService worker;
+    private ModPeRunner runner;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -70,17 +72,21 @@ public final class ScriptManagerActivity extends Activity {
         runtimeActions.setOrientation(LinearLayout.HORIZONTAL);
         startEnabledButton = new Button(this);
         startEnabledButton.setText("Start enabled");
-        startEnabledButton.setOnClickListener(v -> startEnabledScripts());
+        startEnabledButton.setOnClickListener(v -> runner.start());
         runtimeActions.addView(startEnabledButton,
                 new LinearLayout.LayoutParams(0, -2, 1));
 
         stopAllButton = new Button(this);
         stopAllButton.setText("Stop all");
         stopAllButton.setEnabled(false);
-        stopAllButton.setOnClickListener(v -> stopRuntime());
+        stopAllButton.setOnClickListener(v -> runner.stop());
         runtimeActions.addView(stopAllButton,
                 new LinearLayout.LayoutParams(0, -2, 1));
         root.addView(runtimeActions);
+
+        runtimeStatus = new TextView(this);
+        runtimeStatus.setTextSize(12);
+        root.addView(runtimeStatus, new LinearLayout.LayoutParams(-1, -2));
 
         ScrollView scroll = new ScrollView(this);
         scriptList = new LinearLayout(this);
@@ -112,7 +118,13 @@ public final class ScriptManagerActivity extends Activity {
         root.addView(logScroll, new LinearLayout.LayoutParams(-1, dp(100)));
 
         setContentView(root);
-        appendLog("Ready. Game APIs are currently disconnected.");
+        worker = Executors.newSingleThreadExecutor();
+        runner = new ModPeRunner(repository, worker, this::runOnUiThread, new ModPeRunner.Listener() {
+            @Override public void onState(ModPeRunner.State state) { showState(state); }
+            @Override public void onLog(String line) { appendLog(line); }
+        });
+        showState(runner.state());
+        appendLog("Ready. Only newLevel and leaveGame run; scripts cannot read or change the game.");
         refreshScripts();
     }
 
@@ -196,7 +208,7 @@ public final class ScriptManagerActivity extends Activity {
         toggle.setText(script.enabled ? "Disable" : "Enable");
         toggle.setOnClickListener(v -> {
             try {
-                if (runtimeBridge != null) {
+                if (runner.state() != ModPeRunner.State.STOPPED) {
                     appendLog("Stop the runtime before changing enabled scripts.");
                     return;
                 }
@@ -212,7 +224,7 @@ public final class ScriptManagerActivity extends Activity {
         delete.setText("Delete");
         delete.setOnClickListener(v -> {
             try {
-                if (runtimeBridge != null) {
+                if (runner.state() != ModPeRunner.State.STOPPED) {
                     appendLog("Stop the runtime before deleting scripts.");
                     return;
                 }
@@ -228,69 +240,24 @@ public final class ScriptManagerActivity extends Activity {
         scriptList.addView(row);
     }
 
-    private void startEnabledScripts() {
-        if (runtimeBridge != null) {
-            appendLog("Runtime is already active.");
-            return;
-        }
-        ModPeApi.Host disconnectedHost = new ModPeApi.Host() {
-            @Override public void clientMessage(String message) {
-                runOnUiThread(() -> appendLog("[script] " + message));
-            }
-            @Override public double getPlayerX() { return Double.NaN; }
-            @Override public double getPlayerY() { return Double.NaN; }
-            @Override public double getPlayerZ() { return Double.NaN; }
-            @Override public int getTile(int x, int y, int z) { return 0; }
-            @Override public boolean setTile(int x, int y, int z, int blockId, int data) {
-                return false;
-            }
-        };
-        ModPeRuntimeController candidate = new ModPeRuntimeController(
-                repository, disconnectedHost);
-        ModPeRuntimeEventBridge candidateBridge = new ModPeRuntimeEventBridge(candidate);
-        try {
-            ModPeRuntimeController.StartReport report = candidateBridge.start();
-            runtimeBridge = candidateBridge;
-            startEnabledButton.setEnabled(false);
-            stopAllButton.setEnabled(true);
-            appendLog("Runtime started · loaded " + report.loaded
-                    + " script(s), newLevel callbacks " + report.newLevelCallbacks + ".");
-            for (String error : report.errors) appendLog("ERROR " + error);
-            appendLog("Game APIs remain disconnected; scripts cannot read or change the world.");
-        } catch (Throwable error) {
-            candidate.stop();
-            appendLog("Runtime start failed: " + error.getClass().getSimpleName()
-                    + " — " + error.getMessage());
-        }
-    }
-
-    private void stopRuntime() {
-        ModPeRuntimeEventBridge current = runtimeBridge;
-        if (current == null) return;
-        runtimeBridge = null;
-        try {
-            com.astra.launcher.compat.legacy.script.ModPeScriptManager.DispatchReport report =
-                    current.stop();
-            appendLog("Runtime stopped; leaveGame callbacks invoked: "
-                    + report.invoked + ", failed: " + report.failed + ".");
-            for (String error : report.errors) appendLog("STOP ERROR " + error);
-        } catch (Throwable error) {
-            appendLog("Runtime stop error: " + error.getMessage());
-        } finally {
-            startEnabledButton.setEnabled(true);
-            stopAllButton.setEnabled(false);
-        }
+    private void showState(ModPeRunner.State state) {
+        startEnabledButton.setEnabled(state == ModPeRunner.State.STOPPED);
+        stopAllButton.setEnabled(state == ModPeRunner.State.STARTING
+                || state == ModPeRunner.State.RUNNING);
+        runtimeStatus.setText("Runtime: " + state.name().toLowerCase(Locale.ROOT)
+                + " · Game APIs: unavailable (no Minecraft adapter)");
     }
 
     @Override
     protected void onPause() {
-        stopRuntime();
+        if (runner != null) runner.stop();
         super.onPause();
     }
 
     @Override
     protected void onDestroy() {
-        stopRuntime();
+        // Queued stop work still runs before the worker exits.
+        if (worker != null) worker.shutdown();
         super.onDestroy();
     }
 

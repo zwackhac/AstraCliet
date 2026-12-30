@@ -42,6 +42,9 @@ public final class ModPeScriptSession {
         } catch (RuntimeException error) {
             scope = null;
             throw error;
+        } catch (StackOverflowError | OutOfMemoryError error) {
+            scope = null;
+            throw new EvaluatorException("Script ran out of " + resource(error));
         } finally {
             Context.exit();
         }
@@ -66,6 +69,9 @@ public final class ModPeScriptSession {
                 }
                 throw new EvaluatorException(
                         "Callback '" + callback + "' failed: " + detail);
+            } catch (StackOverflowError | OutOfMemoryError error) {
+                throw new EvaluatorException(
+                        "Callback '" + callback + "' failed: out of " + resource(error));
             }
             return true;
         } finally {
@@ -76,6 +82,10 @@ public final class ModPeScriptSession {
     public synchronized void close() {
         closed = true;
         scope = null;
+    }
+
+    private static String resource(Error error) {
+        return error instanceof StackOverflowError ? "stack" : "memory";
     }
 
     private static boolean isAllowed(String callback) {
