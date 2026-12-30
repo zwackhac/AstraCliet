@@ -150,7 +150,7 @@ public final class WorldRestoreTest {
     @Test
     public void unsafePathSizeLimitAndMissingLevelDatCleanUp() throws Exception {
         for (ZipInputStream bad : new ZipInputStream[]{
-                zip("level.dat", "../escape"), zip("level.dat", new String(new char[2000]).replace('\\0', 'a')),
+                zip("level.dat", "../escape"), zip("level.dat", new String(new char[2000]).replace('\0', 'a')),
                 zip("other.txt")}) {
             Fake worlds = storage();
             failure(worlds, bad);
