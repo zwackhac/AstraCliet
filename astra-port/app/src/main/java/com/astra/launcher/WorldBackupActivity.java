@@ -216,7 +216,6 @@ public final class WorldBackupActivity extends Activity {
     }
 
     private void restoreZip(Uri source) {
-        DocumentFile dest = null;
         String base = "Restored-" + System.currentTimeMillis();
         try {
             // Inspect the ZIP before creating files and detect a common single parent folder.
@@ -224,88 +223,50 @@ public final class WorldBackupActivity extends Activity {
             DocumentFile root = DocumentFile.fromTreeUri(this, worldsTree);
             if (root == null || !root.isDirectory())
                 throw new java.io.IOException("Selected Minecraft worlds folder is no longer accessible.");
-            dest = root.createDirectory(base);
-            if (dest == null) throw new java.io.IOException("Cannot create a new world folder in the selected location.");
-
-            long total = 0;
-            Set<String> restoredPaths = new HashSet<>();
-            Set<String> restoredFiles = new HashSet<>();
-            Set<String> restoredDirectories = new HashSet<>();
-            int entryCount = 0;
             try (InputStream raw = WorldArchivePathValidator.requireStream(
                          getContentResolver().openInputStream(source));
                  ZipInputStream zip = new ZipInputStream(raw)) {
-                ZipEntry entry;
-                byte[] buf = new byte[32768];
-                while ((entry = zip.getNextEntry()) != null) {
-                    WorldArchivePathValidator.requireEntryCount(++entryCount);
-                    String originalPath = entry.getName();
-                    boolean directoryEntry = entry.isDirectory() || originalPath.endsWith("/");
-                    String cleanPath = WorldArchivePathValidator.record(
-                            originalPath, directoryEntry, restoredPaths, restoredFiles, restoredDirectories);
-                    String path = directoryEntry ? cleanPath + "/" : cleanPath;
-                    if (directoryEntry) {
-                        int n;
-                        while ((n = zip.read(buf)) != -1) {
-                            total += n;
-                            if (total > MAX_RESTORE_BYTES)
-                                throw new java.io.IOException("ZIP exceeds 1 GiB restore limit.");
-                        }
-                    }
-                    if (!stripPrefix.isEmpty()) {
-                        if (!path.startsWith(stripPrefix))
-                            throw new java.io.IOException("ZIP structure changed during restore.");
-                        path = path.substring(stripPrefix.length());
-                        if (path.isEmpty()) { zip.closeEntry(); continue; }
-                    }
-                    String[] parts = path.split("/");
-                    DocumentFile parent = dest;
-                    for (int i = 0; i < parts.length - 1; i++) {
-                        if (parts[i].isEmpty()) continue;
-                        DocumentFile next = parent.findFile(parts[i]);
-                        if (next == null) next = parent.createDirectory(parts[i]);
-                        if (next == null || !next.isDirectory())
-                            throw new java.io.IOException("Cannot create ZIP folder: " + parts[i]);
-                        parent = next;
-                    }
-                    String leaf = parts[parts.length - 1];
-                    if (entry.isDirectory() || path.endsWith("/")) {
-                        if (!leaf.isEmpty()) {
-                            DocumentFile dir = parent.findFile(leaf);
-                            if (dir == null) dir = parent.createDirectory(leaf);
-                            if (dir == null || !dir.isDirectory())
-                                throw new java.io.IOException("Cannot create ZIP folder: " + leaf);
-                        }
-                    } else {
-                        DocumentFile file = parent.createFile("application/octet-stream", leaf);
-                        if (file == null) throw new java.io.IOException("Cannot create restored file: " + leaf);
-                        try (OutputStream out = getContentResolver().openOutputStream(file.getUri())) {
-                            if (out == null) throw new java.io.IOException("Cannot write restored file.");
-                            int n;
-                            while ((n = zip.read(buf)) != -1) {
-                                total += n;
-                                if (total > MAX_RESTORE_BYTES)
-                                    throw new java.io.IOException("ZIP exceeds 1 GiB restore limit.");
-                                out.write(buf, 0, n);
-                            }
-                        }
-                    }
-                    zip.closeEntry();
-                }
+                WorldRestore.restore(zip, new DocumentNode(root), base, stripPrefix, MAX_RESTORE_BYTES);
             }
-            DocumentFile level = dest.findFile("level.dat");
-            if (level == null || !level.isFile())
-                throw new java.io.IOException("ZIP is not a world backup: level.dat is missing at the world root.");
             runOnUiThread(() -> {
                 refreshWorlds();
                 status.setText("Restore finished in folder: " + base + ". Check the game before deleting any backup.");
             });
         } catch (Exception e) {
-            boolean cleaned = dest == null || deleteTree(dest);
-            final String message = (e.getMessage() == null ? "Unknown ZIP error." : e.getMessage())
-                    + (cleaned ? "" : " Cleanup was incomplete; inspect the Restored folder before retrying.");
+            final String message = e.getMessage() == null ? "Unknown ZIP error." : e.getMessage();
             runOnUiThread(() -> status.setText("Restore failed: " + message));
         }
+    }
+
+    private final class DocumentNode implements WorldRestore.Node {
+        private final DocumentFile file;
+
+        DocumentNode(DocumentFile file) { this.file = file; }
+
+        private WorldRestore.Node wrap(DocumentFile other) {
+            return other == null ? null : new DocumentNode(other);
+        }
+
+        @Override public String name() { return file.getName(); }
+        @Override public boolean isDirectory() { return file.isDirectory(); }
+        @Override public boolean isFile() { return file.isFile(); }
+        @Override public WorldRestore.Node find(String name) { return wrap(file.findFile(name)); }
+        @Override public WorldRestore.Node createDirectory(String name) {
+            return wrap(file.createDirectory(name));
+        }
+        @Override public WorldRestore.Node createFile(String name) {
+            return wrap(file.createFile("application/octet-stream", name));
+        }
+        @Override public OutputStream openOutput() throws java.io.IOException {
+            return getContentResolver().openOutputStream(file.getUri());
+        }
+        @Override public WorldRestore.Node[] children() {
+            DocumentFile[] found = file.listFiles();
+            WorldRestore.Node[] nodes = new WorldRestore.Node[found.length];
+            for (int i = 0; i < found.length; i++) nodes[i] = new DocumentNode(found[i]);
+            return nodes;
+        }
+        @Override public boolean delete() { return file.delete(); }
     }
 
     private String inspectZip(Uri source) throws Exception {
@@ -358,17 +319,6 @@ public final class WorldBackupActivity extends Activity {
         if (rootLevelDat) return "";
         if (oneRoot && commonRoot != null && nestedLevelDat) return commonRoot + "/";
         throw new java.io.IOException("No level.dat found at the archive root or inside one parent folder.");
-    }
-
-    private boolean deleteTree(DocumentFile node) {
-        if (node == null) return true;
-        boolean childrenDeleted = true;
-        if (node.isDirectory()) {
-            for (DocumentFile child : node.listFiles()) {
-                if (!deleteTree(child)) childrenDeleted = false;
-            }
-        }
-        return node.delete() && childrenDeleted;
     }
 
     private String safeName(String name) {
