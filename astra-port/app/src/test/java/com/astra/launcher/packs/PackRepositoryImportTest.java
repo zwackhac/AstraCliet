@@ -116,26 +116,12 @@ public final class PackRepositoryImportTest {
     }
 
     @Test
-    public void rejectsDuplicateAndConflictingArchiveEntries() throws Exception {
+    public void rejectsFileDirectoryCollisionsInArchive() throws Exception {
         PackRepository repository = new PackRepository(
                 new File(temporaryFolder.getRoot(), "conflicts"));
 
-        ByteArrayOutputStream duplicateBytes = new ByteArrayOutputStream();
-        try (ZipOutputStream zip = new ZipOutputStream(duplicateBytes)) {
-            zip.putNextEntry(new ZipEntry("manifest.json"));
-            zip.write(manifest("First", "resources").getBytes(StandardCharsets.UTF_8));
-            zip.closeEntry();
-            zip.putNextEntry(new ZipEntry("manifest.json"));
-            zip.write(manifest("Second", "resources").getBytes(StandardCharsets.UTF_8));
-            zip.closeEntry();
-        }
-        try {
-            repository.importArchive("duplicate.mcpack",
-                    new ByteArrayInputStream(duplicateBytes.toByteArray()));
-            fail("Duplicate ZIP entries must be rejected");
-        } catch (IOException expected) {
-            assertTrue(expected.getMessage().contains("Unsafe or conflicting"));
-        }
+        // Duplicate path entries are covered directly by WorldArchivePathValidatorTest.
+        // ZipOutputStream itself refuses duplicate names, so it cannot construct that fixture.
 
         ByteArrayOutputStream collisionBytes = new ByteArrayOutputStream();
         try (ZipOutputStream zip = new ZipOutputStream(collisionBytes)) {
@@ -174,7 +160,7 @@ public final class PackRepositoryImportTest {
                     zipWithEntry("../manifest.json", manifest("Unsafe", "resources")));
             fail("Traversal entry must be rejected");
         } catch (IOException expected) {
-            assertTrue(expected.getMessage().contains("Unsafe archive entry path"));
+            assertTrue(expected.getMessage().contains("Unsafe or conflicting archive entry path"));
         }
         assertTrue(repository.list().isEmpty());
     }
