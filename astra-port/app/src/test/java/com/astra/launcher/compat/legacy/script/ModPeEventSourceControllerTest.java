@@ -121,7 +121,7 @@ public final class ModPeEventSourceControllerTest {
     @Test
     public void startReportDefensivelyBoundsSuppliedDiagnostics() {
         java.util.List<String> errors = new java.util.ArrayList<>();
-        for (int i = 0; i < 150; i++) errors.add(new String(new char[600]).replace('\\0', 'x'));
+        for (int i = 0; i < 150; i++) errors.add(new String(new char[600]).replace('\0', 'x'));
         ModPeRuntimeController.StartReport runtime = new ModPeRuntimeController.StartReport(
                 0, 0, java.util.Collections.<String>emptyList());
         ModPeEventSourceController.StartReport report =
