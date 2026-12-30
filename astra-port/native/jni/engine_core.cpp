@@ -130,7 +130,7 @@ std::string EngineCore::status() const {
     }
     return "Astra native engine core: initialized\n"
            "Target ABI: armeabi-v7a\n"
-           "Patch engine: connected\n"
+           "Patch engine: offline self-test only\n"
            "Patch engine self-test: passed (apply + inverse verified)\n"
            "Patch target: isolated test memory only\n"
            "Minecraft game adapter: not connected\n"
