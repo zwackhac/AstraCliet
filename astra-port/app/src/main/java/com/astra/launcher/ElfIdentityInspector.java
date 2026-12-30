@@ -40,8 +40,16 @@ public final class ElfIdentityInspector {
         int type = buffer.getShort(16) & 0xffff;
         int machine = buffer.getShort(18) & 0xffff;
         long version = buffer.getInt(20) & 0xffffffffL;
+        int declaredHeaderSize = buffer.getShort(elfClass == 1 ? 40 : 52) & 0xffff;
         if (version != 1L) {
             throw new IllegalArgumentException("Unsupported ELF version");
+        }
+        if (declaredHeaderSize < headerSize || declaredHeaderSize > bytes.length) {
+            throw new IllegalArgumentException("Invalid or truncated ELF header size");
+        }
+        // ASTRA inspects native shared libraries (.so), which must be ET_DYN.
+        if (type != 3) {
+            throw new IllegalArgumentException("ELF file is not a shared object (ET_DYN)");
         }
         if (elfClass == 1 && machine != EM_ARM) {
             throw new IllegalArgumentException("ELF32 library is not ARM");
