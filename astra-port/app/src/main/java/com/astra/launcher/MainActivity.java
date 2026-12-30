@@ -163,7 +163,7 @@ public final class MainActivity extends Activity {
         if (recentWorldsContainer == null) return;
         recentWorldsContainer.removeAllViews();
         android.content.SharedPreferences prefs =
-                getSharedPreferences(WorldBackupActivity.class.getSimpleName(), MODE_PRIVATE);
+                getSharedPreferences("astra_world_backup", MODE_PRIVATE);
         String savedTree = prefs.getString("worlds_tree", null);
         if (savedTree == null || savedTree.trim().isEmpty()) {
             addWorldLibraryMessage("World library not connected",
