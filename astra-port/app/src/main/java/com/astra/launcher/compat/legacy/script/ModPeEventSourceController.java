@@ -11,6 +11,8 @@ import java.util.List;
 public final class ModPeEventSourceController {
     private final ModPeEventSource source;
     private final ModPeRuntimeEventBridge bridge;
+    private static final int MAX_SOURCE_ERRORS = 100;
+    private static final int MAX_ERROR_CHARS = 512;
     private final List<String> sourceErrors = Collections.synchronizedList(new ArrayList<String>());
     private boolean started;
     private boolean stopped;
@@ -87,6 +89,21 @@ public final class ModPeEventSourceController {
             sourceErrors.add("Event source stop failed: " + describe(error));
         }
         return bridge.stop();
+    }
+
+    /** Keeps adapter diagnostics bounded even if a faulty source reports repeatedly. */
+    private void recordSourceError(String message) {
+        String safe = message == null || message.trim().isEmpty()
+                ? "Unknown event source error" : message;
+        if (safe.length() > MAX_ERROR_CHARS) {
+            safe = safe.substring(0, MAX_ERROR_CHARS) + "…";
+        }
+        synchronized (sourceErrors) {
+            if (sourceErrors.size() == MAX_SOURCE_ERRORS) {
+                sourceErrors.remove(0);
+            }
+            sourceErrors.add(safe);
+        }
     }
 
     public List<String> getSourceErrors() {
