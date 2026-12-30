@@ -31,3 +31,19 @@ Never place secrets, copyrighted game binaries, or binary dumps in this document
 ## Approval rule
 
 Only profiles with complete evidence and explicit review may be added to `NativePatchProfileRegistry`. Keep the registry empty when evidence is missing. A verified profile does not, by itself, authorize live process modification; runtime adapter approval is a separate gate.
+
+
+## Runtime compatibility diagnostics
+
+The offline APK inspector reports a stable compatibility status code:
+
+- `WRONG_PACKAGE` — package identity is not the expected Minecraft package.
+- `VERSION_UNAVAILABLE` — the exact version code could not be read.
+- `ARMV7_MISSING` — no verified ARMv7 native library was found.
+- `MINECRAFT_LIBRARY_MISSING` — the expected Minecraft native library was not found.
+- `UNSUPPORTED_ABI` — this ASTRA build's gate is limited to an ARMv7 Minecraft library.
+- `INVALID_LIBRARY_HASH` — the inspected library did not produce a valid SHA-256 value.
+- `PROFILE_NOT_MATCHED` — no reviewed profile matched the exact package, version, ABI, and library hash.
+- `RUNTIME_ADAPTER_NOT_APPROVED` — the binary identity matched a profile, but runtime patching remains disabled.
+
+The checker exposes profile-match state separately from runtime-adapter approval. In this build, `runtimeAdapterApproved` and `allowed` remain hard-coded false. A profile match must never be presented as permission or proof that a runtime patch works.
