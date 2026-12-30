@@ -30,14 +30,17 @@ import java.util.zip.ZipOutputStream;
 public final class PackManagerActivity extends Activity {
     private static final int REQUEST_IMPORT = 5101;
     private static final int REQUEST_EXPORT = 5102;
-    private static final int REQUEST_PACK_TREE = 5103;
+    private static final int REQUEST_BEHAVIOR_TREE = 5103;
+    private static final int REQUEST_RESOURCE_TREE = 5104;
     private static final String PREFS = "astra_pack_storage";
-    private static final String TREE = "pack_tree_uri";
+    private static final String BEHAVIOR_TREE = "behavior_tree_uri";
+    private static final String RESOURCE_TREE = "resource_tree_uri";
     private PackRepository repository;
     private LinearLayout list;
     private TextView log;
     private String pendingExport;
-    private Uri packTree;
+    private Uri behaviorTree;
+    private Uri resourceTree;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -54,14 +57,19 @@ public final class PackManagerActivity extends Activity {
         title.setTextSize(22);
         root.addView(title);
 
-        Button connectButton = new Button(this);
-        connectButton.setText("Connect Minecraft behavior_packs / resource_packs folder");
-        connectButton.setOnClickListener(v -> choosePackFolder());
-        root.addView(connectButton);
+        Button behaviorButton = new Button(this);
+        behaviorButton.setText("Connect Minecraft behavior_packs folder");
+        behaviorButton.setOnClickListener(v -> choosePackFolder(REQUEST_BEHAVIOR_TREE));
+        root.addView(behaviorButton);
+
+        Button resourceButton = new Button(this);
+        resourceButton.setText("Connect Minecraft resource_packs folder");
+        resourceButton.setOnClickListener(v -> choosePackFolder(REQUEST_RESOURCE_TREE));
+        root.addView(resourceButton);
 
         Button scanButton = new Button(this);
-        scanButton.setText("Scan folder and import installed packs");
-        scanButton.setOnClickListener(v -> scanPackFolder());
+        scanButton.setText("Auto-scan connected pack folders");
+        scanButton.setOnClickListener(v -> scanConnectedPackFolders());
         root.addView(scanButton);
 
         Button importButton = new Button(this);
@@ -81,72 +89,70 @@ public final class PackManagerActivity extends Activity {
         root.addView(logTitle);
         ScrollView logScroll = new ScrollView(this);
         log = new TextView(this);
-        log.setText("Connect a Minecraft pack folder once. ASTRA will remember the granted folder and scan it when requested. Manual import remains available.");
+        log.setText("Connect behavior_packs and resource_packs once. ASTRA will remember each granted folder and scan them automatically on later opens. Manual import remains available.");
         log.setTextIsSelectable(true);
         logScroll.addView(log);
         root.addView(logScroll, new LinearLayout.LayoutParams(-1, dp(100)));
 
         setContentView(root);
-        String saved = getSharedPreferences(PREFS, MODE_PRIVATE).getString(TREE, null);
-        if (saved != null) {
-            packTree = Uri.parse(saved);
-            append("Previously connected pack folder is ready. Tap Scan to refresh.");
-        }
+        android.content.SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+        String behavior = prefs.getString(BEHAVIOR_TREE, null);
+        String resource = prefs.getString(RESOURCE_TREE, null);
+        if (behavior != null) behaviorTree = Uri.parse(behavior);
+        if (resource != null) resourceTree = Uri.parse(resource);
         refresh();
+        if (behaviorTree != null || resourceTree != null) scanConnectedPackFolders();
     }
 
-    private void choosePackFolder() {
+    private void choosePackFolder(int requestCode) {
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
                 | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                 | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
-        startActivityForResult(intent, REQUEST_PACK_TREE);
+        startActivityForResult(intent, requestCode);
     }
 
-    private void scanPackFolder() {
-        if (packTree == null) {
-            append("Connect the Minecraft behavior_packs or resource_packs folder first.");
+    private void scanConnectedPackFolders() {
+        if (behaviorTree == null && resourceTree == null) {
+            append("Connect behavior_packs and/or resource_packs first.");
             return;
         }
-        append("Scanning the selected folder…");
+        append("Scanning connected behavior/resource pack folders…");
         new Thread(() -> {
-            int imported = 0;
-            int skipped = 0;
-            try {
-                DocumentFile root = DocumentFile.fromTreeUri(this, packTree);
-                if (root == null || !root.isDirectory()) {
-                    throw new java.io.IOException("The selected folder is no longer accessible. Connect it again.");
-                }
-                DocumentFile[] children = root.listFiles();
-                for (DocumentFile child : children) {
-                    if (!child.isDirectory()) continue;
-                    DocumentFile manifest = child.findFile("manifest.json");
-                    if (manifest == null || !manifest.isFile()) { skipped++; continue; }
-                    String base = safeBaseName(child.getName());
-                    File archive = File.createTempFile("astra-pack-scan-", ".mcpack", getCacheDir());
-                    try {
-                        zipPackFolder(child, archive);
-                        try (InputStream in = new FileInputStream(archive)) {
-                            repository.importArchive(base + ".mcpack", in);
-                        }
-                        imported++;
-                    } finally {
-                        //noinspection ResultOfMethodCallIgnored
-                        archive.delete();
+            int imported = 0, skipped = 0, failed = 0;
+            Uri[] trees = new Uri[]{behaviorTree, resourceTree};
+            String[] labels = new String[]{"behavior", "resource"};
+            for (int i = 0; i < trees.length; i++) {
+                if (trees[i] == null) continue;
+                try {
+                    DocumentFile root = DocumentFile.fromTreeUri(this, trees[i]);
+                    if (root == null || !root.isDirectory()) throw new java.io.IOException("Connected " + labels[i] + " folder is no longer accessible.");
+                    for (DocumentFile child : root.listFiles()) {
+                        if (!child.isDirectory()) continue;
+                        DocumentFile manifest = child.findFile("manifest.json");
+                        if (manifest == null || !manifest.isFile()) { skipped++; continue; }
+                        String base = safeBaseName(child.getName());
+                        File archive = File.createTempFile("astra-pack-scan-", ".mcpack", getCacheDir());
+                        try {
+                            zipPackFolder(child, archive);
+                            try (InputStream in = new FileInputStream(archive)) {
+                                repository.importArchive(labels[i] + "-" + base + ".mcpack", in);
+                            }
+                            imported++;
+                        } finally { archive.delete(); }
                     }
+                } catch (Exception error) {
+                    failed++;
+                    final String message = labels[i] + " scan: " + (error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage());
+                    runOnUiThread(() -> append(message));
                 }
-                final int done = imported;
-                final int ignored = skipped;
-                runOnUiThread(() -> {
-                    if (isFinishing() || isDestroyed()) return;
-                    append("Scan complete: imported/updated " + done + " pack(s); skipped " + ignored
-                            + " folder(s) without a root manifest. Existing same-name archive is replaced.");
-                    refresh();
-                });
-            } catch (Exception error) {
-                final String message = error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage();
-                runOnUiThread(() -> append("Folder scan failed: " + message));
             }
+            final int done = imported, ignored = skipped, errors = failed;
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                append("Scan complete: " + done + " pack(s) imported/updated; " + ignored + " skipped; " + errors + " folder error(s). Same-type/name archives are refreshed from the connected source.");
+                refresh();
+            });
         }, "astra-pack-folder-scan").start();
     }
 
@@ -218,14 +224,15 @@ public final class PackManagerActivity extends Activity {
         super.onActivityResult(requestCode, resultCode, data);
         if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
         Uri uri = data.getData();
-        if (requestCode == REQUEST_PACK_TREE) {
-            int flags = data.getFlags() & (Intent.FLAG_GRANT_READ_URI_PERMISSION
-                    | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
-            try { getContentResolver().takePersistableUriPermission(uri, flags); }
-            catch (SecurityException ignored) { }
-            packTree = uri;
-            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(TREE, uri.toString()).apply();
-            append("Minecraft pack folder connected. Tap Scan to import its installed packs.");
+        if (requestCode == REQUEST_BEHAVIOR_TREE || requestCode == REQUEST_RESOURCE_TREE) {
+            int flags = data.getFlags() & (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            try { getContentResolver().takePersistableUriPermission(uri, flags); } catch (SecurityException ignored) { }
+            boolean behavior = requestCode == REQUEST_BEHAVIOR_TREE;
+            if (behavior) behaviorTree = uri; else resourceTree = uri;
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                    .putString(behavior ? BEHAVIOR_TREE : RESOURCE_TREE, uri.toString()).apply();
+            append((behavior ? "behavior_packs" : "resource_packs") + " folder connected. Scanning both connected folders…");
+            scanConnectedPackFolders();
             return;
         }
         try {
