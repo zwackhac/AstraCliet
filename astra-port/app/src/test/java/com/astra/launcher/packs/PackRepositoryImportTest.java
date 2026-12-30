@@ -116,6 +116,26 @@ public final class PackRepositoryImportTest {
     }
 
     @Test
+    public void importsMcaddonContainingNestedMcpacks() throws Exception {
+        PackRepository repository = new PackRepository(new File(temporaryFolder.getRoot(), "nested"));
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (ZipOutputStream zip = new ZipOutputStream(bytes)) {
+            zip.putNextEntry(new ZipEntry("behavior.mcpack"));
+            zip.write(archive("Behavior Pack", "data").readAllBytes());
+            zip.closeEntry();
+            zip.putNextEntry(new ZipEntry("resources.MCPACK"));
+            zip.write(archive("Resource Pack", "resources").readAllBytes());
+            zip.closeEntry();
+        }
+
+        PackRepository.PackInfo info = repository.importArchive(
+                "nested (1).mcaddon", new ByteArrayInputStream(bytes.toByteArray()));
+
+        assertEquals("Behavior Pack", info.name);
+        assertEquals(2, info.manifestCount);
+    }
+
+    @Test
     public void rejectsArchiveWithTraversalEntry() throws Exception {
         PackRepository repository = new PackRepository(new File(temporaryFolder.getRoot(), "unsafe"));
         try {

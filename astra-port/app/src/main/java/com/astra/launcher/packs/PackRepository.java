@@ -2,12 +2,16 @@ package com.astra.launcher.packs;
 
 import android.content.Context;
 
+import com.astra.launcher.SafeFileNames;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
+import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -129,50 +133,78 @@ public final class PackRepository {
         if (file.exists() && !file.delete()) throw new IOException("Cannot delete pack");
     }
 
-    private PackInfo inspectFile(File archive, String fileName) throws IOException {
-        byte[] manifest = null;
-        int manifestCount = 0;
-        long expandedBytes = 0;
-        int entryCount = 0;
-        try (ZipInputStream zip = new ZipInputStream(new FileInputStream(archive))) {
-            ZipEntry entry;
-            byte[] buffer = new byte[8192];
-            while ((entry = zip.getNextEntry()) != null) {
-                if (++entryCount > MAX_ARCHIVE_ENTRIES) {
-                    throw new IOException("Archive contains too many entries");
-                }
-                String entryName = entry.getName();
-                if (!isSafeEntryPath(entryName)) {
-                    throw new IOException("Unsafe archive entry path");
-                }
-                boolean isManifest = !entry.isDirectory()
-                        && (entryName.equals("manifest.json")
-                        || entryName.endsWith("/manifest.json"));
-                if (isManifest) manifestCount++;
+    /** Totals shared by an archive and the packs nested in it, so limits cannot be multiplied. */
+    private static final class Scan {
+        byte[] manifest;
+        int manifestCount;
+        long expandedBytes;
+        int entryCount;
 
-                java.io.ByteArrayOutputStream manifestOutput = isManifest
-                        ? new java.io.ByteArrayOutputStream() : null;
-                int count;
-                while ((count = zip.read(buffer)) != -1) {
-                    expandedBytes += count;
-                    if (expandedBytes > MAX_UNCOMPRESSED_BYTES) {
-                        throw new IOException("Archive expands beyond 256 MiB");
-                    }
-                    if (manifestOutput != null) {
-                        if (manifestOutput.size() + count > MAX_MANIFEST_BYTES) {
-                            throw new IOException("Manifest exceeds size limit");
-                        }
-                        manifestOutput.write(buffer, 0, count);
-                    }
-                }
-                if (manifestOutput != null && manifest == null) {
-                    manifest = manifestOutput.toByteArray();
-                }
-                zip.closeEntry();
+        void addBytes(int count) throws IOException {
+            expandedBytes += count;
+            if (expandedBytes > MAX_UNCOMPRESSED_BYTES) {
+                throw new IOException("Archive expands beyond 256 MiB");
             }
+        }
+    }
+
+    private static void scan(ZipInputStream zip, Scan scan, boolean allowNested)
+            throws IOException {
+        ZipEntry entry;
+        byte[] buffer = new byte[8192];
+        while ((entry = zip.getNextEntry()) != null) {
+            if (++scan.entryCount > MAX_ARCHIVE_ENTRIES) {
+                throw new IOException("Archive contains too many entries");
+            }
+            String entryName = entry.getName();
+            if (!isSafeEntryPath(entryName)) {
+                throw new IOException("Unsafe archive entry path");
+            }
+            boolean isManifest = !entry.isDirectory()
+                    && (entryName.equals("manifest.json")
+                    || entryName.endsWith("/manifest.json"));
+            boolean isNestedPack = allowNested && !entry.isDirectory()
+                    && entryName.toLowerCase(Locale.ROOT).endsWith(".mcpack");
+            if (isManifest) scan.manifestCount++;
+
+            if (isNestedPack) {
+                // Closing the inner stream must not close the outer archive.
+                ZipInputStream nested = new ZipInputStream(new FilterInputStream(zip) {
+                    @Override public void close() { }
+                });
+                scan(nested, scan, false);
+            }
+
+            ByteArrayOutputStream manifestOutput = isManifest
+                    ? new ByteArrayOutputStream() : null;
+            int count;
+            // Also drains (and counts) whatever the nested reader left behind.
+            while ((count = zip.read(buffer)) != -1) {
+                scan.addBytes(count);
+                if (manifestOutput != null) {
+                    if (manifestOutput.size() + count > MAX_MANIFEST_BYTES) {
+                        throw new IOException("Manifest exceeds size limit");
+                    }
+                    manifestOutput.write(buffer, 0, count);
+                }
+            }
+            if (manifestOutput != null && scan.manifest == null) {
+                scan.manifest = manifestOutput.toByteArray();
+            }
+            zip.closeEntry();
+        }
+    }
+
+    private PackInfo inspectFile(File archive, String fileName) throws IOException {
+        boolean isAddon = fileName.toLowerCase(Locale.ROOT).endsWith(".mcaddon");
+        Scan scan = new Scan();
+        try (ZipInputStream zip = new ZipInputStream(new FileInputStream(archive))) {
+            scan(zip, scan, isAddon);
         } catch (IOException error) {
             throw new IOException("Invalid pack archive: " + error.getMessage(), error);
         }
+        byte[] manifest = scan.manifest;
+        int manifestCount = scan.manifestCount;
         if (manifest == null) throw new IOException("manifest.json not found");
         try {
             JSONObject root = new JSONObject(new String(manifest, StandardCharsets.UTF_8));
@@ -189,7 +221,7 @@ public final class PackRepository {
                 if ("resources".equals(moduleType)) type = "Resource Pack";
                 else if ("data".equals(moduleType) || "script".equals(moduleType)) type = "Behavior Pack";
             }
-            if (fileName.toLowerCase(Locale.ROOT).endsWith(".mcaddon") && manifestCount > 1) {
+            if (isAddon && manifestCount > 1) {
                 type = "Addon bundle · " + manifestCount + " manifests";
             }
             return new PackInfo(fileName, name, description, uuid, version, type,
@@ -219,7 +251,8 @@ public final class PackRepository {
     }
 
     static String normalizeName(String name) throws IOException {
-        if (name == null || !name.matches("(?i)[A-Za-z0-9_. -]+\\.(mcpack|mcaddon)")) {
+        if (!SafeFileNames.isSafe(name)
+                || !name.toLowerCase(Locale.ROOT).matches(".+\\.(mcpack|mcaddon)")) {
             throw new IOException("Only simple .mcpack or .mcaddon filenames are allowed");
         }
         return name;

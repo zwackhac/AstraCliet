@@ -41,7 +41,7 @@ public final class VersionManagerActivity extends Activity {
         sub.topMargin = dp(6);
         root.addView(subtitle, sub);
 
-        addButton(root, "REFRESH INSTALLED MCBE DATA", v -> inspectInstalledGame(), 18);
+        addButton(root, "REFRESH INSTALLED MCBE DATA", v -> showInstalled(), 18);
         addButton(root, "INSPECT INSTALLED MCBE APK", v -> inspectInstalledGame(), 8);
         addButton(root, "INSPECT LOCAL APK", v -> chooseApk(), 8);
         addButton(root, "INSPECT libminecraftpe.so", v -> chooseNativeLibrary(), 8);
@@ -52,7 +52,7 @@ public final class VersionManagerActivity extends Activity {
         root.addView(installButton, installParams);
         addButton(root, "CLEAR INSPECTION HISTORY", v -> {
             getSharedPreferences(PREFS, MODE_PRIVATE).edit().remove(HISTORY).apply();
-            inspectInstalledGame();
+            showInstalled();
         }, 8);
 
         report = label("Choose an action to inspect a game version.", 13, 0xFFDCE5F5, false);
@@ -65,7 +65,7 @@ public final class VersionManagerActivity extends Activity {
         reportParams.topMargin = dp(14);
         root.addView(report, reportParams);
 
-        TextView note = label("Read-only mode: ASTRA does not patch, replace, or install game files.", 11, 0xFFAAB6CC, false);
+        TextView note = label("ASTRA never patches game files. Installing a selected APK goes through Android's installer.", 11, 0xFFAAB6CC, false);
         LinearLayout.LayoutParams noteParams = params();
         noteParams.topMargin = dp(12);
         root.addView(note, noteParams);
@@ -75,12 +75,13 @@ public final class VersionManagerActivity extends Activity {
     }
 
     private void showInstalled() {
+        installButton.setVisibility(android.view.View.GONE);
         StringBuilder text = new StringBuilder("INSTALLED MINECRAFT BEDROCK\n\n");
         try {
             PackageInfo info = getPackageManager().getPackageInfo(GAME_PACKAGE, 0);
             long code = android.os.Build.VERSION.SDK_INT >= 28 ? info.getLongVersionCode() : info.versionCode;
             text.append("Package: ").append(info.packageName)
-                    .append("\nVersion: ").append(info.versionName)
+                    .append("\nVersion: ").append(ReportText.oneLine(info.versionName))
                     .append("\nVersion code: ").append(code)
                     .append("\nFirst installed: ").append(formatDate(info.firstInstallTime))
                     .append("\nLast updated: ").append(formatDate(info.lastUpdateTime));
@@ -180,7 +181,7 @@ public final class VersionManagerActivity extends Activity {
                     String comparison = compareWithInstalled(info.packageName, version, code);
                     String nativeReport = ApkPatchInspector.inspect(this, uri);
                     result = "SELECTED APK\n\nPackage: " + info.packageName
-                            + "\nVersion: " + version
+                            + "\nVersion: " + ReportText.oneLine(version)
                             + "\nVersion code: " + code + "\n\n"
                             + comparison
                             + "\n\nARMv7 NATIVE COMPATIBILITY CHECK\n"

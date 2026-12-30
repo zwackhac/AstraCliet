@@ -86,7 +86,7 @@ public final class ScriptRepositoryTest {
             repository.importScript("stable.js", oversized);
             fail("Oversized script must be rejected");
         } catch (IOException expected) {
-            assertTrue(expected.getMessage().contains("1 MiB"));
+            assertTrue(expected.getMessage().contains("256 KiB"));
         }
         assertEquals("old source", repository.readSource("stable.js"));
         assertEquals(1, repository.listScripts().size());
@@ -138,6 +138,21 @@ public final class ScriptRepositoryTest {
             fail("Deleted script must not be readable");
         } catch (IOException expected) {
             // Expected.
+        }
+    }
+
+    @Test
+    public void importLimitMatchesRuntimeLimitAndAllowsDownloadNames() throws Exception {
+        java.io.File dir = java.nio.file.Files.createTempDirectory("scripts").toFile();
+        ScriptRepository repository = new ScriptRepository(dir);
+        repository.importScript("mod (1).js",
+                new java.io.ByteArrayInputStream(new byte[256 * 1024]));
+        try {
+            repository.importScript("big.js",
+                    new java.io.ByteArrayInputStream(new byte[256 * 1024 + 1]));
+            org.junit.Assert.fail("Expected oversized script to be rejected");
+        } catch (java.io.IOException expected) {
+            org.junit.Assert.assertEquals(1, repository.listScripts().size());
         }
     }
 }

@@ -92,7 +92,8 @@ public final class PackManagerActivity extends Activity {
         try {
             if (requestCode == REQUEST_IMPORT) {
                 String name = displayName(uri);
-                if (name == null || !(name.endsWith(".mcpack") || name.endsWith(".mcaddon"))) {
+                String lower = name == null ? "" : name.toLowerCase(java.util.Locale.ROOT);
+                if (!(lower.endsWith(".mcpack") || lower.endsWith(".mcaddon"))) {
                     append("Import failed: choose a .mcpack or .mcaddon archive.");
                     return;
                 }

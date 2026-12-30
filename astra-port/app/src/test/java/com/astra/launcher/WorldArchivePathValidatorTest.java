@@ -70,4 +70,53 @@ public final class WorldArchivePathValidatorTest {
             // Expected.
         }
     }
+
+    @Test
+    public void entryCountLimitIsInclusive() throws Exception {
+        WorldArchivePathValidator.requireEntryCount(WorldArchivePathValidator.MAX_ENTRIES);
+        try {
+            WorldArchivePathValidator.requireEntryCount(WorldArchivePathValidator.MAX_ENTRIES + 1);
+            org.junit.Assert.fail("Expected the entry limit");
+        } catch (java.io.IOException expected) {
+            org.junit.Assert.assertTrue(expected.getMessage().contains("too many"));
+        }
+    }
+
+    @Test(expected = java.io.IOException.class)
+    public void missingStreamFailsWithIoException() throws Exception {
+        WorldArchivePathValidator.requireStream(null);
+    }
+
+    // NFC and NFD spellings are different names here: nothing is normalized or merged.
+    // Whether a given device's storage treats them as one file is not tested.
+    @Test
+    public void unicodeAndUnusualNamesSurviveAZipRoundTripUnchanged() throws Exception {
+        String[] names = {
+                "caf\u00e9.txt", "cafe\u0301.txt",          // NFC, NFD
+                "\uff0e\uff0e", "a\uff0fb",                  // full-width dots and slash
+                "\ud83d\udc68\u200d\ud83d\udc69",            // emoji joined by ZWJ
+                "lib\u202eos.so", " leading and trailing. ", "..hidden", "a?*\"<>|b"
+        };
+        java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+        try (java.util.zip.ZipOutputStream zip = new java.util.zip.ZipOutputStream(bytes)) {
+            for (String name : names) {
+                zip.putNextEntry(new java.util.zip.ZipEntry(
+                        WorldArchivePathValidator.entryName(name)));
+                zip.closeEntry();
+            }
+        }
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        java.util.Set<String> files = new java.util.HashSet<>();
+        java.util.Set<String> directories = new java.util.HashSet<>();
+        java.util.List<String> read = new java.util.ArrayList<>();
+        try (java.util.zip.ZipInputStream zip = new java.util.zip.ZipInputStream(
+                new java.io.ByteArrayInputStream(bytes.toByteArray()))) {
+            java.util.zip.ZipEntry entry;
+            while ((entry = zip.getNextEntry()) != null) {
+                read.add(WorldArchivePathValidator.record(
+                        entry.getName(), false, seen, files, directories));
+            }
+        }
+        org.junit.Assert.assertEquals(java.util.Arrays.asList(names), read);
+    }
 }

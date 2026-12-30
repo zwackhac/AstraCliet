@@ -162,7 +162,7 @@ public final class ApkPatchInspector {
                 String name = entry.getName();
                 if (!entry.isDirectory() && name.startsWith("lib/") && name.endsWith(".so")) {
                     if (nativeLibraries.length() > 0) nativeLibraries.append("\n");
-                    nativeLibraries.append(name).append(" (").append(entry.getSize()).append(" bytes)");
+                    nativeLibraries.append(ReportText.oneLine(name)).append(" (").append(entry.getSize()).append(" bytes)");
                     // Verify ELF machine/class rather than trusting the ZIP folder name.
                     try {
                         ElfIdentityInspector.Identity libraryIdentity =
@@ -201,9 +201,9 @@ public final class ApkPatchInspector {
                 : context.getPackageManager().getPackageArchiveInfo(apk.getAbsolutePath(), 0);
 
         String packageName = packageInfo == null || packageInfo.packageName == null
-                ? "unavailable" : packageInfo.packageName;
+                ? "unavailable" : ReportText.oneLine(packageInfo.packageName);
         String versionName = packageInfo == null || packageInfo.versionName == null
-                ? "unavailable" : packageInfo.versionName;
+                ? "unavailable" : ReportText.oneLine(packageInfo.versionName);
         String versionCode = packageInfo == null ? "unavailable"
                 : Build.VERSION.SDK_INT >= 28 ? String.valueOf(packageInfo.getLongVersionCode())
                 : String.valueOf(packageInfo.versionCode);
