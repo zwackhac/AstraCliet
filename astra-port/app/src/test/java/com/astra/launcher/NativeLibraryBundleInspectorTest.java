@@ -153,6 +153,7 @@ public final class NativeLibraryBundleInspectorTest {
         header.putShort(16, (short) type);
         header.putShort(18, (short) 40); // EM_ARM
         header.putInt(20, 1);
+        header.putShort(40, (short) 52); // ELF32 header size
         return bytes;
     }
 
