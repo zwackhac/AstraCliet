@@ -14,6 +14,8 @@ import java.util.Queue;
 public final class ModPeEventQueue {
     public static final int DEFAULT_CAPACITY = 256;
     public static final int MAX_DRAIN_BATCH = 64;
+    private static final int MAX_REPORTED_ERRORS = 100;
+    private static final int MAX_ERROR_CHARS = 512;
 
     private final Queue<ModPeEvent> pending = new ArrayDeque<>();
     private final ModPeEventDispatcher dispatcher;
@@ -72,11 +74,11 @@ public final class ModPeEventQueue {
                     ModPeScriptManager.DispatchReport report = dispatcher.dispatch(event);
                     invoked += report.invoked;
                     failed += report.failed;
-                    errors.addAll(report.errors);
+                    for (String detail : report.errors) addBoundedError(errors, detail);
                 } catch (RuntimeException error) {
                     failed++;
                     String detail = error.getMessage();
-                    errors.add(detail == null ? error.getClass().getSimpleName() : detail);
+                    addBoundedError(errors, detail == null ? error.getClass().getSimpleName() : detail);
                 }
             }
         } finally {
@@ -102,6 +104,16 @@ public final class ModPeEventQueue {
         return closed;
     }
 
+    private static void addBoundedError(List<String> errors, String message) {
+        if (errors.size() >= MAX_REPORTED_ERRORS) return;
+        String safe = message == null || message.trim().isEmpty()
+                ? "Unknown event dispatch error" : message;
+        if (safe.length() > MAX_ERROR_CHARS) {
+            safe = safe.substring(0, MAX_ERROR_CHARS - 1) + "…";
+        }
+        errors.add(safe);
+    }
+
     private DrainReport snapshot(int processed, int invoked, int failed, List<String> errors) {
         return new DrainReport(processed, invoked, failed, pending.size(), closed, errors);
     }
@@ -121,7 +133,19 @@ public final class ModPeEventQueue {
             this.failed = failed;
             this.remaining = remaining;
             this.closed = closed;
-            this.errors = Collections.unmodifiableList(new ArrayList<>(errors));
+            List<String> bounded = new ArrayList<>();
+            if (errors != null) {
+                for (String error : errors) {
+                    if (bounded.size() >= MAX_REPORTED_ERRORS) break;
+                    String safe = error == null || error.trim().isEmpty()
+                            ? "Unknown event dispatch error" : error;
+                    if (safe.length() > MAX_ERROR_CHARS) {
+                        safe = safe.substring(0, MAX_ERROR_CHARS - 1) + "…";
+                    }
+                    bounded.add(safe);
+                }
+            }
+            this.errors = Collections.unmodifiableList(bounded);
         }
 
         public boolean hasErrors() {

@@ -27,6 +27,7 @@ import java.util.Locale;
  */
 public final class ScriptRepository implements ModPeScriptSource {
     public static final int MAX_SCRIPT_BYTES = 256 * 1024;
+    public static final int MAX_SCRIPTS = 64;
     private static final String PREFS = "astra_legacy_scripts";
     private final File directory;
     private final ScriptEnabledStore enabledStore;
@@ -69,6 +70,9 @@ public final class ScriptRepository implements ModPeScriptSource {
         String id = normalizeId(fileName);
         if (input == null) throw new IOException("Missing script content");
         File target = new File(directory, id);
+        if (!target.isFile() && scriptCount() >= MAX_SCRIPTS) {
+            throw new IOException("Script library limit reached (64)");
+        }
         File temp = File.createTempFile("script-", ".tmp", directory);
         try {
             try (InputStream in = input; FileOutputStream out = new FileOutputStream(temp)) {
@@ -99,6 +103,12 @@ public final class ScriptRepository implements ModPeScriptSource {
             //noinspection ResultOfMethodCallIgnored
             temp.delete();
         }
+    }
+
+    private int scriptCount() {
+        File[] files = directory.listFiles((dir, name) ->
+                name.endsWith(".js") && new File(dir, name).isFile());
+        return files == null ? 0 : files.length;
     }
 
     public synchronized String readSource(String fileName) throws IOException {

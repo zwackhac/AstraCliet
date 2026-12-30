@@ -116,6 +116,36 @@ public final class PackRepositoryImportTest {
     }
 
     @Test
+    public void rejectsFileDirectoryCollisionsInArchive() throws Exception {
+        PackRepository repository = new PackRepository(
+                new File(temporaryFolder.getRoot(), "conflicts"));
+
+        // Duplicate path entries are covered directly by WorldArchivePathValidatorTest.
+        // ZipOutputStream itself refuses duplicate names, so it cannot construct that fixture.
+
+        ByteArrayOutputStream collisionBytes = new ByteArrayOutputStream();
+        try (ZipOutputStream zip = new ZipOutputStream(collisionBytes)) {
+            zip.putNextEntry(new ZipEntry("folder/child.txt"));
+            zip.write("child".getBytes(StandardCharsets.UTF_8));
+            zip.closeEntry();
+            zip.putNextEntry(new ZipEntry("folder"));
+            zip.write("not a directory".getBytes(StandardCharsets.UTF_8));
+            zip.closeEntry();
+            zip.putNextEntry(new ZipEntry("manifest.json"));
+            zip.write(manifest("Collision", "resources").getBytes(StandardCharsets.UTF_8));
+            zip.closeEntry();
+        }
+        try {
+            repository.importArchive("collision.mcpack",
+                    new ByteArrayInputStream(collisionBytes.toByteArray()));
+            fail("File/directory collisions must be rejected");
+        } catch (IOException expected) {
+            assertTrue(expected.getMessage().contains("Unsafe or conflicting"));
+        }
+        assertTrue(repository.list().isEmpty());
+    }
+
+    @Test
     public void rejectsArchiveWithTraversalEntry() throws Exception {
         PackRepository repository = new PackRepository(new File(temporaryFolder.getRoot(), "unsafe"));
         try {
@@ -130,7 +160,7 @@ public final class PackRepositoryImportTest {
                     zipWithEntry("../manifest.json", manifest("Unsafe", "resources")));
             fail("Traversal entry must be rejected");
         } catch (IOException expected) {
-            assertTrue(expected.getMessage().contains("Unsafe archive entry path"));
+            assertTrue(expected.getMessage().contains("Unsafe or conflicting archive entry path"));
         }
         assertTrue(repository.list().isEmpty());
     }

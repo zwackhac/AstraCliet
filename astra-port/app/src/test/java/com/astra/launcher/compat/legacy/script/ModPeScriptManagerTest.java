@@ -81,6 +81,38 @@ public final class ModPeScriptManagerTest {
     }
 
     @Test
+    public void enforcesScriptLimitButAllowsReplacementAtLimit() {
+        ModPeScriptManager manager = new ModPeScriptManager(new RecordingHost());
+        for (int i = 0; i < ModPeScriptManager.MAX_REGISTERED_SCRIPTS; i++) {
+            manager.register("script-" + i + ".js", "function modTick() {}");
+        }
+        assertEquals(64, manager.size());
+        manager.register("script-0.js", "function modTick() { clientMessage('replaced'); }");
+        assertEquals(64, manager.size());
+        try {
+            manager.register("overflow.js", "function modTick() {}");
+            fail("Script limit must be enforced");
+        } catch (IllegalStateException expected) {
+            assertTrue(expected.getMessage().contains("64"));
+        }
+        manager.close();
+    }
+
+    @Test
+    public void dispatchReportCapsErrorCountAndMessageLength() {
+        java.util.List<String> errors = new java.util.ArrayList<>();
+        for (int i = 0; i < 150; i++) {
+            errors.add("error-" + i + "-" + new String(new char[600]).replace('\0', 'x'));
+        }
+        ModPeScriptManager.DispatchReport report =
+                new ModPeScriptManager.DispatchReport(0, 150, errors);
+        assertEquals(150, report.failed);
+        assertEquals(100, report.errors.size());
+        assertEquals(512, report.errors.get(0).length());
+        assertTrue(report.errors.get(0).endsWith("…"));
+    }
+
+    @Test
     public void rejectsUnknownCallbackNamesBeforeDispatch() {
         ModPeScriptManager manager = new ModPeScriptManager(new RecordingHost());
         manager.register("one.js", "function modTick() { clientMessage('tick'); }");

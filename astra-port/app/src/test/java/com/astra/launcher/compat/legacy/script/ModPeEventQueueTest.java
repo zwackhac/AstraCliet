@@ -74,6 +74,17 @@ public final class ModPeEventQueueTest {
         }
     }
 
+    @Test
+    public void drainReportDefensivelyBoundsSuppliedDiagnostics() {
+        java.util.List<String> errors = new java.util.ArrayList<>();
+        for (int i = 0; i < 150; i++) errors.add(new String(new char[600]).replace('\0', 'x'));
+        ModPeEventQueue.DrainReport report = new ModPeEventQueue.DrainReport(
+                1, 0, 1, 0, false, errors);
+        assertEquals(100, report.errors.size());
+        assertEquals(512, report.errors.get(0).length());
+        assertTrue(report.errors.get(0).endsWith("…"));
+    }
+
     private static final class Source implements ModPeScriptSource {
         @Override public List<ScriptDescriptor> listScripts() {
             return Arrays.asList(new ScriptDescriptor("queue.js", new File("queue.js"), true));
