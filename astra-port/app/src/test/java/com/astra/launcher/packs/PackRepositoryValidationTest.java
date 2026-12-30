@@ -37,7 +37,9 @@ public final class PackRepositoryValidationTest {
         assertFalse(PackRepository.isSafeEntryPath("/absolute/file"));
         assertFalse(PackRepository.isSafeEntryPath("C:/windows/file"));
         assertFalse(PackRepository.isSafeEntryPath("folder\\file"));
-        assertFalse(PackRepository.isSafeEntryPath(""));
+        assertFalse(PackRepository.isSafeEntryPath("")); 
+        assertFalse(PackRepository.isSafeEntryPath("folder//file")); 
+        assertFalse(PackRepository.isSafeEntryPath("folder/./file"));
         assertFalse(PackRepository.isSafeEntryPath(null));
     }
 
