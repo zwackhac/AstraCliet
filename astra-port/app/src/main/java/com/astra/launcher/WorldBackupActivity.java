@@ -43,22 +43,36 @@ public final class WorldBackupActivity extends Activity {
         scroll.setBackgroundColor(BG);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(20), dp(18), dp(20), dp(24));
+        root.setPadding(dp(12), dp(10), dp(12), dp(14));
         scroll.addView(root);
-        root.addView(label("WORLD BACKUP / RESTORE", 23, 0xFFF4F7FF, true));
-        root.addView(label("Choose the Minecraft minecraftWorlds folder using Android's folder picker. ASTRA only reads and writes the folder you select.", 13, 0xFFAAB6CC, false));
+        root.addView(label("WORLD BACKUP / RESTORE", 19, 0xFFF4F7FF, true));
+        root.addView(label("Choose the Minecraft minecraftWorlds folder using Android's folder picker. ASTRA only reads and writes the folder you select.", 11, 0xFFAAB6CC, false));
         add(root, "SELECT MINECRAFT WORLDS FOLDER", v -> chooseTree(), 14);
         add(root, "REFRESH WORLD LIST", v -> refreshWorlds(), 8);
         list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
-        root.addView(list, params());
+        ScrollView worldScroll = new ScrollView(this);
+        worldScroll.setFillViewport(true);
+        worldScroll.addView(list);
+        LinearLayout.LayoutParams worldParams = new LinearLayout.LayoutParams(-1, dp(104));
+        worldParams.topMargin = dp(6);
+        root.addView(worldScroll, worldParams);
         add(root, "BACK UP SELECTED WORLD (.ZIP)", v -> backupSelected(), 12);
         add(root, "RESTORE WORLD FROM ZIP / .MCWORLD", v -> chooseZip(), 8);
         status = label("No folder selected yet.", 12, 0xFFDCE5F5, false);
-        status.setPadding(dp(12), dp(12), dp(12), dp(12));
+        status.setTextSize(10);
+        status.setPadding(dp(9), dp(8), dp(9), dp(8));
         status.setBackground(round(PANEL));
-        LinearLayout.LayoutParams sp = params(); sp.topMargin = dp(14); root.addView(status, sp);
-        root.addView(label("Important: backups are verified and limited to 1 GiB / 50,000 items. Restoring creates a new folder and never overwrites an existing world. Keep a separate copy of important worlds.", 11, 0xFFFFC27A, false));
+        status.setMaxLines(100);
+        ScrollView statusScroll = new ScrollView(this);
+        statusScroll.setFillViewport(true);
+        statusScroll.setBackground(round(PANEL));
+        statusScroll.addView(status);
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, dp(76));
+        sp.topMargin = dp(8);
+        root.addView(statusScroll, sp);
+        TextView note = label("Important: backups are verified and limited to 1 GiB / 50,000 items. Restoring creates a new folder and never overwrites an existing world. Keep a separate copy of important worlds.", 9, 0xFFFFC27A, false);
+        LinearLayout.LayoutParams noteParams = params(); noteParams.topMargin = dp(6); root.addView(note, noteParams);
         setContentView(scroll);
         String saved = getPreferences(MODE_PRIVATE).getString(TREE, null);
         if (saved != null) {
@@ -112,6 +126,7 @@ public final class WorldBackupActivity extends Activity {
             final int index = n;
             Button b = new Button(this);
             b.setText(worlds.get(n).getName() == null ? "World " + (n + 1) : worlds.get(n).getName());
+            styleButton(b);
             b.setOnClickListener(v -> {
                 selected = index;
                 status.setText("Selected world: " + worlds.get(index).getName());
@@ -326,8 +341,16 @@ public final class WorldBackupActivity extends Activity {
         return name.replaceAll("[^A-Za-z0-9._ -]", "_").replace("/", "_").replace("\\", "_");
     }
     private void add(LinearLayout root, String title, android.view.View.OnClickListener click, int top) {
-        Button b = new Button(this); b.setText(title); b.setOnClickListener(click);
-        LinearLayout.LayoutParams p = params(); p.topMargin = dp(top); root.addView(b, p);
+        Button b = new Button(this); b.setText(title); styleButton(b); b.setOnClickListener(click);
+        LinearLayout.LayoutParams p = params(); p.topMargin = dp(Math.min(top, 8)); root.addView(b, p);
+    }
+    private void styleButton(Button button) {
+        button.setTextSize(10);
+        button.setAllCaps(false);
+        button.setMinHeight(dp(36));
+        button.setMinimumHeight(dp(36));
+        button.setPadding(dp(6), dp(2), dp(6), dp(2));
+        button.setTextColor(0xFF171329);
     }
     private TextView label(String value, int size, int color, boolean bold) {
         TextView t = new TextView(this); t.setText(value); t.setTextSize(size); t.setTextColor(color);
