@@ -57,6 +57,22 @@ public class ElfIdentityInspectorTest {
         ElfIdentityInspector.inspect(header(1, 1, 183));
     }
 
+
+    @Test(expected = IllegalArgumentException.class)
+    public void rejectsNonSharedObjectElf() {
+        byte[] bytes = header(1, 1, 40);
+        bytes[16] = 2; // ET_EXEC, not ET_DYN
+        ElfIdentityInspector.inspect(bytes);
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void rejectsInvalidDeclaredHeaderSize() {
+        byte[] bytes = header(1, 1, 40);
+        bytes[40] = 1;
+        bytes[41] = 0;
+        ElfIdentityInspector.inspect(bytes);
+    }
+
     @Test(expected = IllegalArgumentException.class)
     public void rejectsInvalidMagic() {
         ElfIdentityInspector.inspect(new byte[64]);
