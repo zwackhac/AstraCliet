@@ -102,7 +102,7 @@ public final class ModPeScriptManagerTest {
     public void dispatchReportCapsErrorCountAndMessageLength() {
         java.util.List<String> errors = new java.util.ArrayList<>();
         for (int i = 0; i < 150; i++) {
-            errors.add("error-" + i + "-" + new String(new char[600]).replace('\\0', 'x'));
+            errors.add("error-" + i + "-" + new String(new char[600]).replace('\0', 'x'));
         }
         ModPeScriptManager.DispatchReport report =
                 new ModPeScriptManager.DispatchReport(0, 150, errors);
