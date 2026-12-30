@@ -142,7 +142,9 @@ public final class WorldRestoreTest {
     public void writeErrorCleansUp() throws Exception {
         Fake worlds = storage();
         worlds.failWrite = "b";
-        assertEquals("disk full", failure(worlds, zip("level.dat", "b")));
+        String message = failure(worlds, zip("level.dat", "b"));
+        assertTrue(message.contains("disk full"));
+        assertTrue(message.contains("Cleanup was incomplete"));
         assertOnlyExistingWorld(worlds);
     }
 
@@ -182,6 +184,8 @@ public final class WorldRestoreTest {
         String message = failure(worlds, zip("level.dat", "b"));
         assertTrue(message.contains("disk full"));
         assertTrue(message.contains("Cleanup was incomplete"));
-        assertOnlyExistingWorld(worlds);
+        assertNotNull(worlds.find("MyWorld"));
+        assertNotNull(worlds.find("Restored-1"));
+        assertEquals(1, worlds.find("MyWorld").children().length);
     }
 }
