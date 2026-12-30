@@ -68,6 +68,20 @@ public final class SafeBinaryPatchEngine {
     public static Result applyAllToCopy(File source, File backup, File output,
                                         String expectedSha256, List<Change> changes)
             throws IOException {
+        return applyAllToCopy(source, backup, output, expectedSha256, changes, SafeBinaryPatchEngine::copy);
+    }
+
+    /** Lets tests change the source between the identity check and the copy. */
+    interface Copier {
+        void copy(File from, File to) throws IOException;
+    }
+
+    private static void copy(File from, File to) throws IOException {
+        Files.copy(from.toPath(), to.toPath(), StandardCopyOption.REPLACE_EXISTING);
+    }
+
+    static Result applyAllToCopy(File source, File backup, File output, String expectedSha256,
+                                 List<Change> changes, Copier copier) throws IOException {
         if (source == null || !source.isFile() || !source.canRead()) {
             throw new IOException("Readable source file is required");
         }
@@ -92,9 +106,13 @@ public final class SafeBinaryPatchEngine {
             }
             if (change.offset < previousEnd) throw new IOException("Patch ranges overlap");
             previousEnd = change.offset + change.expected.length;
-            totalLength += change.expected.length;
+            totalLength = addLength(totalLength, change.expected.length);
         }
-        requireHash(source, expectedSha256);
+        // Identity of the source as checked; the copies must match it even without expectedSha256.
+        String sourceSha256 = sha256(source);
+        if (expectedSha256 != null && !sourceSha256.equalsIgnoreCase(expectedSha256)) {
+            throw new IOException("SHA-256 mismatch; patch rejected");
+        }
         requireExpectedBytes(source, ordered);
 
         File parent = output.getAbsoluteFile().getParentFile();
@@ -115,11 +133,10 @@ public final class SafeBinaryPatchEngine {
             ownBackup = true;
             Files.createFile(output.toPath());
             ownOutput = true;
-            Files.copy(source.toPath(), backup.toPath(), StandardCopyOption.REPLACE_EXISTING);
-            Files.copy(backup.toPath(), output.toPath(), StandardCopyOption.REPLACE_EXISTING);
-            // Check the copies again in case the source changed after the first check.
-            requireHash(output, expectedSha256);
-            requireExpectedBytes(output, ordered);
+            copier.copy(source, backup);
+            requireSameAsSource(backup, sourceSha256);
+            copier.copy(backup, output);
+            requireSameAsSource(output, sourceSha256);
             try (RandomAccessFile file = new RandomAccessFile(output, "rw")) {
                 for (Change change : ordered) {
                     file.seek(change.offset);
@@ -145,10 +162,17 @@ public final class SafeBinaryPatchEngine {
         }
     }
 
-    private static void requireHash(File file, String expectedSha256) throws IOException {
-        if (expectedSha256 != null && !sha256(file).equalsIgnoreCase(expectedSha256)) {
-            throw new IOException("SHA-256 mismatch; patch rejected");
+    private static void requireSameAsSource(File copy, String sourceSha256) throws IOException {
+        if (!sha256(copy).equals(sourceSha256)) {
+            throw new IOException("Copy does not match the checked source; patch rejected");
         }
+    }
+
+    static int addLength(int total, int next) throws IOException {
+        if (next > Integer.MAX_VALUE - total) {
+            throw new IOException("Total patch length is too large");
+        }
+        return total + next;
     }
 
     private static void requireExpectedBytes(File file, List<Change> changes) throws IOException {

@@ -179,4 +179,40 @@ public class SafeBinaryPatchEngineTest {
         assertRejected(SOURCE_SHA256, change(1, 20, 1), change(1, 20, 2));
         assertRejected(SOURCE_SHA256, change(0, 10, 1), change(5, 0, 4));
     }
+
+    // The changed byte is outside the patch range, so only the whole-file check can catch it.
+    @Test public void sourceChangedAfterCheckIsRejectedWithOrWithoutExpectedHash() throws Exception {
+        for (String sha : new String[] {null, SOURCE_SHA256}) {
+            File dir = Files.createTempDirectory("astra-patch-changed").toFile();
+            File source = new File(dir, "source.bin");
+            Files.write(source.toPath(), SOURCE);
+            try {
+                SafeBinaryPatchEngine.applyAllToCopy(source, new File(dir, "backup.bin"),
+                        new File(dir, "out.bin"), sha,
+                        java.util.Collections.singletonList(change(0, 10, 1)),
+                        (from, to) -> {
+                            if (from.equals(source)) {
+                                Files.write(source.toPath(), new byte[] {10, 20, 30, 40, 99});
+                            }
+                            Files.copy(from.toPath(), to.toPath(),
+                                    java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                        });
+                fail("Expected a changed source to be rejected");
+            } catch (java.io.IOException expected) {
+                assertTrue(expected.getMessage().contains("does not match"));
+            }
+            assertArrayEquals(new String[] {"source.bin"}, dir.list());
+        }
+    }
+
+    @Test public void totalLengthOverflowIsRejected() throws Exception {
+        assertEquals(Integer.MAX_VALUE,
+                SafeBinaryPatchEngine.addLength(Integer.MAX_VALUE - 1, 1));
+        try {
+            SafeBinaryPatchEngine.addLength(Integer.MAX_VALUE, 1);
+            fail("Expected overflow to be rejected");
+        } catch (java.io.IOException expected) {
+            assertTrue(expected.getMessage().contains("too large"));
+        }
+    }
 }
