@@ -13,14 +13,14 @@ import android.widget.TextView;
 
 public final class MainActivity extends Activity {
     private static final String MINECRAFT_PACKAGE = "com.mojang.minecraftpe";
-    private static final int BG = 0xFF080D18;
-    private static final int PANEL = 0xFF111B2B;
-    private static final int PANEL_ALT = 0xFF152338;
+    private static final int BG = 0xFF090716;
+    private static final int PANEL = 0xFF17132B;
+    private static final int PANEL_ALT = 0xFF211A3D;
     private static final int TEXT = 0xFFF4F7FF;
-    private static final int MUTED = 0xFF91A2BA;
-    private static final int ACCENT = 0xFF72E5C2;
-    private static final int BLUE = 0xFF83A9FF;
-    private static final int LINE = 0xFF26364B;
+    private static final int MUTED = 0xFFAAA0C4;
+    private static final int ACCENT = 0xFFB56CFF;
+    private static final int BLUE = 0xFF8D8BFF;
+    private static final int LINE = 0xFF3A2C5B;
 
     private TextView gameStatus;
     private TextView gameDetail;
@@ -61,7 +61,7 @@ public final class MainActivity extends Activity {
         sub.topMargin = dp(2);
         brandStack.addView(subtitle, sub);
         top.addView(brandStack, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView version = text("ANDROID  •  ARM", 9, ACCENT, true);
+        TextView version = text("LANDSCAPE  •  ARM", 9, ACCENT, true);
         version.setPadding(dp(9), dp(7), dp(9), dp(7));
         version.setBackground(round(PANEL_ALT, 20));
         top.addView(version, wrap());
@@ -73,7 +73,7 @@ public final class MainActivity extends Activity {
         heroParams.topMargin = dp(22);
         root.addView(hero, heroParams);
 
-        TextView eyebrow = text("GAME CENTER   /   YOUR DEVICE", 10, ACCENT, true);
+        TextView eyebrow = text("ASTRA GAME CENTER   /   YOUR DEVICE", 10, ACCENT, true);
         hero.addView(eyebrow, matchWrap());
         TextView heroTitle = text("Minecraft\nBedrock Edition", 26, TEXT, true);
         heroTitle.setLineSpacing(dp(1), 1.0f);
@@ -145,7 +145,7 @@ public final class MainActivity extends Activity {
         outputParams.topMargin = dp(12);
         root.addView(diagnosticsOutput, outputParams);
 
-        TextView footer = text("ASTRA  /  COMMUNITY PORT", 10, MUTED, true);
+        TextView footer = text("ASTRA  /  BEDROCK TOOLKIT", 10, MUTED, true);
         footer.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams footerParams = matchWrap();
         footerParams.topMargin = dp(24);
