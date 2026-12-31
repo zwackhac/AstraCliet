@@ -3,6 +3,7 @@ package com.astra.launcher;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.ActivityNotFoundException;
+import android.content.pm.PackageManager;
 import androidx.core.content.FileProvider;
 import android.net.Uri;
 import android.os.Bundle;
@@ -42,6 +43,13 @@ public final class PackManagerActivity extends Activity {
         title.setGravity(Gravity.CENTER_VERTICAL);
         root.addView(title);
 
+        TextView compatibility = new TextView(this);
+        compatibility.setText(ResourceCompatibilityReport.evaluate(
+                detectMinecraftPresence()).toDisplayText());
+        compatibility.setTextSize(12);
+        compatibility.setPadding(0, dp(6), 0, dp(8));
+        root.addView(compatibility);
+
         Button importButton = new Button(this);
         importButton.setText("Import .mcpack / .mcaddon");
         importButton.setOnClickListener(v -> importPack());
@@ -66,6 +74,17 @@ public final class PackManagerActivity extends Activity {
 
         setContentView(root);
         refresh();
+    }
+
+    private ResourceCompatibilityReport.GamePresence detectMinecraftPresence() {
+        try {
+            getPackageManager().getPackageInfo(GameTargetInspector.MINECRAFT_PACKAGE, 0);
+            return ResourceCompatibilityReport.GamePresence.INSTALLED;
+        } catch (PackageManager.NameNotFoundException exception) {
+            return ResourceCompatibilityReport.GamePresence.NOT_INSTALLED;
+        } catch (RuntimeException exception) {
+            return ResourceCompatibilityReport.GamePresence.UNKNOWN;
+        }
     }
 
     private void importPack() {
