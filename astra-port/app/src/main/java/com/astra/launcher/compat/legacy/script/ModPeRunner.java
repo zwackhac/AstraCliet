@@ -1,5 +1,7 @@
 package com.astra.launcher.compat.legacy.script;
 
+import com.astra.launcher.events.AstraAppEventBus;
+
 import java.util.concurrent.Executor;
 
 /**
@@ -21,6 +23,7 @@ public final class ModPeRunner {
     private final Listener listener;
     private State state = State.STOPPED;
     private ModPeRuntimeEventBridge bridge; // used only on the worker
+    private final AstraAppEventBus.Subscription appEventSubscription;
 
     public ModPeRunner(ModPeScriptSource source, Executor worker, Executor callback,
                        Listener listener) {
@@ -28,6 +31,8 @@ public final class ModPeRunner {
         this.worker = worker;
         this.callback = callback;
         this.listener = listener;
+        this.appEventSubscription = AstraAppEventBus.getDefault()
+                .subscribe(this::dispatchAstraEvent);
     }
 
     public State state() {
@@ -63,6 +68,9 @@ public final class ModPeRunner {
                 return;
             }
             bridge = candidate;
+            AstraAppEventBus.getDefault().publish(
+                    AstraAppEventBus.Type.RUNTIME_STARTED, report.loaded,
+                    report.newLevelCallbacks);
             log("Runtime started: " + report.loaded + " script(s) loaded, "
                     + report.newLevelCallbacks + " newLevel callback(s) succeeded.");
             callback.execute(() -> {
@@ -90,6 +98,29 @@ public final class ModPeRunner {
         } finally {
             callback.execute(() -> change(State.STOPPED));
         }
+    }
+
+    private void dispatchAstraEvent(AstraAppEventBus.Event event) {
+        try {
+            worker.execute(() -> {
+                ModPeRuntimeEventBridge current = bridge;
+                if (current == null) return;
+                if (!current.post(event.toModPeEvent())) {
+                    log("ASTRA event queue full or runtime stopped: " + event.getCallbackName());
+                    return;
+                }
+                ModPeEventQueue.DrainReport report = current.drain(16);
+                for (String error : report.errors) {
+                    log("ASTRA EVENT ERROR " + error);
+                }
+            });
+        } catch (java.util.concurrent.RejectedExecutionException ignored) {
+            // Activity teardown has already shut down the worker.
+        }
+    }
+
+    public void close() {
+        appEventSubscription.unsubscribe();
     }
 
     private void change(State next) {
