@@ -89,3 +89,29 @@ Pinned to `cc08b40a31471d3e2dedb267f5f17b28da2b0604`:
 
 This is a source-evidence inventory only. No Preloader SDK source or native
 binary is copied into ASTRA by this document.
+
+
+## Historical ModPE contract (reference only)
+
+A separate historical BlockLauncher `ScriptManager.java` source mirror shows
+how the legacy ModPE names were forwarded:
+- `setLevelCallback(boolean hasLevel, boolean isRemote)` calls the script
+  method `newLevel` with the single `hasLevel` boolean argument.
+- `tickCallback()` calls `modTick` with no arguments.
+
+The 2018 ModPE Hooks documentation also describes `newLevel(hasLevel)` as
+being called when a level starts loading, and `modTick()` as a no-argument
+game-tick callback. This is useful historical evidence for the *legacy
+BlockLauncher scripting contract*. It does not show that the reviewed Preloader
+snapshot implements either callback, and it does not establish compatibility
+with modern Bedrock releases or ASTRA's ARMv7 target.
+
+References:
+- Historical BlockLauncher `ScriptManager.java` mirror:
+  https://www.javatips.net/api/mcp-master/MCPELauncher-master/src/net/zhuoweizhang/mcpelauncher/ScriptManager.java
+- ModPackPE ModPE Hooks documentation (last modified 2018-03-23):
+  https://github.com/ModPackPE/ModPE-Docs/wiki/Hooks
+
+For ASTRA, keep `newLevel(hasLevel: boolean)` and `modTick()` as legacy
+callback contract references only. They remain `UNVERIFIED` as native events
+for the current Preloader/ASTRA target.
