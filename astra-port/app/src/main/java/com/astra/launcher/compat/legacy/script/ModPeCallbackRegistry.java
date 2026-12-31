@@ -27,7 +27,19 @@ public final class ModPeCallbackRegistry {
                     "procCmd",
                     "chatHook",
                     "serverMessageReceiveHook",
-                    "levelEventHook"
+                    "levelEventHook",
+                    // ASTRA-originated app events; these are not Minecraft hooks.
+                    "astraAppStarted",
+                    "astraDashboardAction",
+                    "astraWorldFolderSelected",
+                    "astraBackupCompleted",
+                    "astraBackupFailed",
+                    "astraRestoreCompleted",
+                    "astraRestoreFailed",
+                    "astraScriptImported",
+                    "astraScriptEnabled",
+                    "astraScriptDisabled",
+                    "astraRuntimeStarted"
             )));
 
     private ModPeCallbackRegistry() {
