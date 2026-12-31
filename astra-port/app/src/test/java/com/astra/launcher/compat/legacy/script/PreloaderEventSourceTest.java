@@ -28,6 +28,25 @@ public final class PreloaderEventSourceTest {
         assertEquals(Arrays.asList("leaveGame", "modTick", "newLevel"), backend.removed);
     }
 
+
+    @Test
+    public void reentrantCallbacksDuringRegistrationAreDropped() throws Exception {
+        FakeBackend backend = new FakeBackend();
+        backend.emitDuringRegister = "leaveGame";
+        PreloaderEventSource source = source(backend);
+        Recorder recorder = new Recorder();
+
+        source.start(recorder);
+
+        // Registration callback must not enter the runtime before all callbacks
+        // have been registered and the source session has been committed.
+        assertTrue(recorder.events.isEmpty());
+        backend.sinks.get("leaveGame").event();
+        assertEquals(1, recorder.events.size());
+        assertEquals("leaveGame", recorder.events.get(0).getCallback());
+        source.stop();
+    }
+
     @Test
     public void partialRegistrationRollsBackInReverse() {
         FakeBackend backend = new FakeBackend();
@@ -208,12 +227,14 @@ public final class PreloaderEventSourceTest {
         final List<String> removed = new ArrayList<>();
         String failRegister;
         String failUnregister;
+        String emitDuringRegister;
 
         @Override
         public PreloaderEventSource.Registration register(
                 final String callback, PreloaderEventSource.Sink sink) throws Exception {
             if (callback.equals(failRegister)) throw new IOException("register " + callback);
             sinks.put(callback, sink);
+            if (callback.equals(emitDuringRegister)) sink.event();
             return new PreloaderEventSource.Registration() {
                 @Override public void unregister() throws Exception {
                     if (callback.equals(failUnregister)) {
