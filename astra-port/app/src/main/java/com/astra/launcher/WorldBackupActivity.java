@@ -60,7 +60,7 @@ public final class WorldBackupActivity extends Activity {
         LinearLayout.LayoutParams sp = params(); sp.topMargin = dp(14); root.addView(status, sp);
         root.addView(label("Important: backups are verified and limited to 1 GiB / 50,000 items. Restoring creates a new folder and never overwrites an existing world. Keep a separate copy of important worlds.", 11, 0xFFFFC27A, false));
         setContentView(scroll);
-        String saved = getPreferences(MODE_PRIVATE).getString(TREE, null);
+        String saved = getSharedPreferences(PREFS, MODE_PRIVATE).getString(TREE, null);
         if (saved != null) {
             worldsTree = Uri.parse(saved);
             refreshWorlds();
@@ -88,7 +88,7 @@ public final class WorldBackupActivity extends Activity {
             int flags = data.getFlags() & (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
             try { getContentResolver().takePersistableUriPermission(uri, flags); } catch (SecurityException ignored) { }
             worldsTree = uri;
-            getPreferences(MODE_PRIVATE).edit().putString(TREE, uri.toString()).apply();
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(TREE, uri.toString()).apply();
             refreshWorlds();
         } else if (request == SAVE_ZIP) {
             DocumentFile world = pendingBackupWorld;
