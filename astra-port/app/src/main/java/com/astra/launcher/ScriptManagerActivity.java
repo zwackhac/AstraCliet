@@ -1,5 +1,7 @@
 package com.astra.launcher;
 
+import com.astra.launcher.events.AstraAppEventBus;
+
 import android.app.Activity;
 import android.content.Intent;
 import android.net.Uri;
@@ -42,6 +44,7 @@ public final class ScriptManagerActivity extends Activity {
     private TextView runtimeStatus;
     private ExecutorService worker;
     private ModPeRunner runner;
+    private AstraAppEventBus.Subscription appEventSubscription;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -118,6 +121,12 @@ public final class ScriptManagerActivity extends Activity {
         root.addView(logScroll, new LinearLayout.LayoutParams(-1, dp(100)));
 
         setContentView(root);
+        appEventSubscription = AstraAppEventBus.getDefault().subscribe(event ->
+                runOnUiThread(() -> {
+                    if (!isFinishing() && logView != null) {
+                        appendLog("ASTRA EVENT " + event.toString());
+                    }
+                }));
         worker = Executors.newSingleThreadExecutor();
         runner = new ModPeRunner(repository, worker, this::runOnUiThread, new ModPeRunner.Listener() {
             @Override public void onState(ModPeRunner.State state) { showState(state); }
@@ -152,6 +161,8 @@ public final class ScriptManagerActivity extends Activity {
                 repository.importScript(name, input);
             }
             appendLog("Imported: " + name);
+            AstraAppEventBus.getDefault().publish(
+                    AstraAppEventBus.Type.SCRIPT_IMPORTED, name);
             refreshScripts();
         } catch (Exception error) {
             appendLog("Import error: " + error.getMessage());
@@ -213,6 +224,10 @@ public final class ScriptManagerActivity extends Activity {
                     return;
                 }
                 repository.setEnabled(script.id, !script.enabled);
+                AstraAppEventBus.getDefault().publish(
+                        script.enabled ? AstraAppEventBus.Type.SCRIPT_DISABLED
+                                : AstraAppEventBus.Type.SCRIPT_ENABLED,
+                        script.id);
                 refreshScripts();
             } catch (IOException error) {
                 appendLog("Toggle error: " + error.getMessage());
@@ -257,6 +272,8 @@ public final class ScriptManagerActivity extends Activity {
     @Override
     protected void onDestroy() {
         // Queued stop work still runs before the worker exits.
+        if (appEventSubscription != null) appEventSubscription.unsubscribe();
+        if (runner != null) runner.close();
         if (worker != null) worker.shutdown();
         super.onDestroy();
     }
