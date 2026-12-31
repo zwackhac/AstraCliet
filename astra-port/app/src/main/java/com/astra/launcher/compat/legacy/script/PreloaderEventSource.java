@@ -73,7 +73,8 @@ final class PreloaderEventSource implements ModPeEventSource {
                 }
                 throw error;
             }
-            // Events raised during registration are dropped until this point.
+            // Reentrant callbacks from register() are dropped. Cross-thread
+            // callbacks wait on gate until this transaction commits or rolls back.
             current = session;
         }
     }
