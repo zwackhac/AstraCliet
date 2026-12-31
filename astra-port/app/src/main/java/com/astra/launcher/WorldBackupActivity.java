@@ -1,5 +1,7 @@
 package com.astra.launcher;
 
+import com.astra.launcher.events.AstraAppEventBus;
+
 import android.app.Activity;
 import android.content.Intent;
 import android.net.Uri;
@@ -89,6 +91,11 @@ public final class WorldBackupActivity extends Activity {
             try { getContentResolver().takePersistableUriPermission(uri, flags); } catch (SecurityException ignored) { }
             worldsTree = uri;
             getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(TREE, uri.toString()).apply();
+            DocumentFile selectedRoot = DocumentFile.fromTreeUri(this, uri);
+            String selectedName = selectedRoot == null || selectedRoot.getName() == null
+                    ? "Selected folder" : selectedRoot.getName();
+            AstraAppEventBus.getDefault().publish(
+                    AstraAppEventBus.Type.WORLD_FOLDER_SELECTED, selectedName);
             refreshWorlds();
         } else if (request == SAVE_ZIP) {
             DocumentFile world = pendingBackupWorld;
@@ -154,6 +161,10 @@ public final class WorldBackupActivity extends Activity {
                 throw new java.io.IOException("Backup verification failed: unexpected archive folder.");
             String detail = "Backup verified: " + world.getName() + " • " + stats.files
                     + " file(s) • " + formatBytes(stats.bytes) + " uncompressed.";
+            AstraAppEventBus.getDefault().publish(
+                    AstraAppEventBus.Type.BACKUP_COMPLETED,
+                    world.getName() == null ? "World" : world.getName(),
+                    stats.files, stats.bytes);
             runOnUiThread(() -> {
                 if (!isFinishing() && !isDestroyed()) status.setText(detail);
             });
@@ -164,6 +175,10 @@ public final class WorldBackupActivity extends Activity {
                 else getContentResolver().delete(target, null, null);
             } catch (Exception ignored) { }
             String message = e.getMessage() == null ? "Unknown backup error." : e.getMessage();
+            AstraAppEventBus.getDefault().publish(
+                    AstraAppEventBus.Type.BACKUP_FAILED,
+                    world == null || world.getName() == null ? "World" : world.getName(),
+                    message);
             runOnUiThread(() -> {
                 if (!isFinishing() && !isDestroyed()) status.setText("Backup failed: " + message);
             });
@@ -289,11 +304,15 @@ public final class WorldBackupActivity extends Activity {
             runOnUiThread(() -> {
                 refreshWorlds();
                 status.setText("Restore finished in folder: " + base + ". Check the game before deleting any backup.");
+                AstraAppEventBus.getDefault().publish(
+                        AstraAppEventBus.Type.RESTORE_COMPLETED, base);
             });
         } catch (Exception e) {
             boolean cleaned = dest == null || deleteTree(dest);
             final String message = (e.getMessage() == null ? "Unknown ZIP error." : e.getMessage())
                     + (cleaned ? "" : " Cleanup was incomplete; inspect the Restored folder before retrying.");
+            AstraAppEventBus.getDefault().publish(
+                    AstraAppEventBus.Type.RESTORE_FAILED, message);
             runOnUiThread(() -> status.setText("Restore failed: " + message));
         }
     }
