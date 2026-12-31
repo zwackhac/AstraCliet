@@ -1,5 +1,7 @@
 package com.astra.launcher;
 
+import com.astra.launcher.events.AstraAppEventBus;
+
 import android.app.Activity;
 import android.content.Intent;
 import android.graphics.Typeface;
@@ -135,6 +137,7 @@ public final class MainActivity extends Activity {
         LinearLayout.LayoutParams op = matchWrap(); op.topMargin = dp(12); content.addView(diagnosticsOutput, op);
 
         setContentView(shell);
+        AstraAppEventBus.getDefault().publish(AstraAppEventBus.Type.APP_STARTED);
         boolean nativeReady = NativeEngineBridge.initialize();
         showDiagnostic("ASTRA NATIVE DIAGNOSTICS\n" + (nativeReady ? NativeEngineBridge.getStatus() : "Astra native engine core: initialization failed or unavailable"));
         refreshInstallState();
@@ -294,7 +297,11 @@ public final class MainActivity extends Activity {
         card.setMinimumHeight(dp(64));
         card.setClickable(true);
         card.setFocusable(true);
-        card.setOnClickListener(listener);
+        card.setOnClickListener(v -> {
+            AstraAppEventBus.getDefault().publish(
+                    AstraAppEventBus.Type.DASHBOARD_ACTION, title);
+            listener.onClick(v);
+        });
         return card;
     }
 
