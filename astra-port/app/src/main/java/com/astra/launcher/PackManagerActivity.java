@@ -1,6 +1,7 @@
 package com.astra.launcher;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.ActivityNotFoundException;
 import android.content.pm.PackageManager;
@@ -8,12 +9,15 @@ import androidx.core.content.FileProvider;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.Gravity;
+import android.text.InputType;
+import android.widget.EditText;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
 import com.astra.launcher.packs.PackRepository;
+import com.astra.launcher.packs.AddonTemplateBuilder;
 
 import java.io.FileInputStream;
 import java.io.InputStream;
@@ -22,10 +26,12 @@ import java.io.InputStream;
 public final class PackManagerActivity extends Activity {
     private static final int REQUEST_IMPORT = 5101;
     private static final int REQUEST_EXPORT = 5102;
+    private static final int REQUEST_CREATE_ADDON = 5103;
     private PackRepository repository;
     private LinearLayout list;
     private TextView log;
     private String pendingExport;
+    private String pendingAddonName;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -54,6 +60,11 @@ public final class PackManagerActivity extends Activity {
         importButton.setText("Import .mcpack / .mcaddon");
         importButton.setOnClickListener(v -> importPack());
         root.addView(importButton);
+
+        Button createAddonButton = new Button(this);
+        createAddonButton.setText("Create starter .mcaddon");
+        createAddonButton.setOnClickListener(v -> promptCreateAddon());
+        root.addView(createAddonButton);
 
         ScrollView scroll = new ScrollView(this);
         list = new LinearLayout(this);
@@ -121,6 +132,9 @@ public final class PackManagerActivity extends Activity {
                 append("Export cancelled.");
             } else if (requestCode == REQUEST_IMPORT) {
                 append("Import cancelled.");
+            } else if (requestCode == REQUEST_CREATE_ADDON) {
+                pendingAddonName = null;
+                append("Add-on creation cancelled.");
             }
             return;
         }
@@ -146,12 +160,50 @@ public final class PackManagerActivity extends Activity {
                     while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
                 }
                 append("Exported: " + pendingExport);
+            } else if (requestCode == REQUEST_CREATE_ADDON && pendingAddonName != null) {
+                java.io.OutputStream output = getContentResolver().openOutputStream(uri);
+                if (output == null) throw new java.io.IOException("Cannot create destination");
+                try (java.io.OutputStream destination = output) {
+                    AddonTemplateBuilder.writeStarterAddon(pendingAddonName, destination);
+                }
+                append("Created starter add-on: " + pendingAddonName + ".mcaddon");
             }
         } catch (Exception error) {
             append("ERROR: " + error.getMessage());
         } finally {
             pendingExport = null;
+            pendingAddonName = null;
         }
+    }
+
+    private void promptCreateAddon() {
+        EditText nameInput = new EditText(this);
+        nameInput.setSingleLine(true);
+        nameInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        nameInput.setHint("Example: My Add-on");
+        new AlertDialog.Builder(this)
+                .setTitle("Create starter add-on")
+                .setMessage("ASTRA will create a Behavior Pack and Resource Pack manifest scaffold.")
+                .setView(nameInput)
+                .setNegativeButton("Cancel", (dialog, which) -> { })
+                .setPositiveButton("Continue", (dialog, which) -> {
+                    try {
+                        pendingAddonName = AddonTemplateBuilder.normalizeDisplayName(
+                                nameInput.getText().toString());
+                        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                        intent.addCategory(Intent.CATEGORY_OPENABLE);
+                        intent.setType("application/zip");
+                        intent.putExtra(Intent.EXTRA_TITLE, pendingAddonName + ".mcaddon");
+                        startActivityForResult(intent, REQUEST_CREATE_ADDON);
+                    } catch (java.io.IOException error) {
+                        pendingAddonName = null;
+                        append("Invalid add-on name: " + error.getMessage());
+                    } catch (ActivityNotFoundException error) {
+                        pendingAddonName = null;
+                        append("Save picker is unavailable on this device.");
+                    }
+                })
+                .show();
     }
 
     private String displayName(Uri uri) {
