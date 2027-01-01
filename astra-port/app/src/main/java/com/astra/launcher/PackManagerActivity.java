@@ -18,6 +18,7 @@ import android.widget.TextView;
 
 import com.astra.launcher.packs.PackRepository;
 import com.astra.launcher.packs.AddonTemplateBuilder;
+import com.astra.launcher.packs.ScriptApiTestAddonBuilder;
 
 import java.io.FileInputStream;
 import java.io.InputStream;
@@ -27,11 +28,13 @@ public final class PackManagerActivity extends Activity {
     private static final int REQUEST_IMPORT = 5101;
     private static final int REQUEST_EXPORT = 5102;
     private static final int REQUEST_CREATE_ADDON = 5103;
+    private static final int REQUEST_CREATE_SCRIPT_API_TEST = 5104;
     private PackRepository repository;
     private LinearLayout list;
     private TextView log;
     private String pendingExport;
     private String pendingAddonName;
+    private boolean pendingScriptApiTest;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -65,6 +68,16 @@ public final class PackManagerActivity extends Activity {
         createAddonButton.setText("Create starter .mcaddon");
         createAddonButton.setOnClickListener(v -> promptCreateAddon());
         root.addView(createAddonButton);
+
+        Button createScriptApiTestButton = new Button(this);
+        createScriptApiTestButton.setText("Create Script API event test");
+        createScriptApiTestButton.setOnClickListener(v -> promptCreateScriptApiTest());
+        root.addView(createScriptApiTestButton);
+
+        TextView scriptApiNote = new TextView(this);
+        scriptApiNote.setText("Test pack runs inside Minecraft's add-on script runtime; it does not enable native ModPE hooks.");
+        scriptApiNote.setTextSize(11);
+        root.addView(scriptApiNote);
 
         ScrollView scroll = new ScrollView(this);
         list = new LinearLayout(this);
@@ -132,8 +145,10 @@ public final class PackManagerActivity extends Activity {
                 append("Export cancelled.");
             } else if (requestCode == REQUEST_IMPORT) {
                 append("Import cancelled.");
-            } else if (requestCode == REQUEST_CREATE_ADDON) {
+            } else if (requestCode == REQUEST_CREATE_ADDON
+                    || requestCode == REQUEST_CREATE_SCRIPT_API_TEST) {
                 pendingAddonName = null;
+                pendingScriptApiTest = false;
                 append("Add-on creation cancelled.");
             }
             return;
@@ -160,20 +175,64 @@ public final class PackManagerActivity extends Activity {
                     while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
                 }
                 append("Exported: " + pendingExport);
-            } else if (requestCode == REQUEST_CREATE_ADDON && pendingAddonName != null) {
+            } else if ((requestCode == REQUEST_CREATE_ADDON
+                    || requestCode == REQUEST_CREATE_SCRIPT_API_TEST)
+                    && pendingAddonName != null) {
                 java.io.OutputStream output = getContentResolver().openOutputStream(uri);
                 if (output == null) throw new java.io.IOException("Cannot create destination");
                 try (java.io.OutputStream destination = output) {
-                    AddonTemplateBuilder.writeStarterAddon(pendingAddonName, destination);
+                    if (requestCode == REQUEST_CREATE_SCRIPT_API_TEST || pendingScriptApiTest) {
+                        ScriptApiTestAddonBuilder.writeProbeAddon(pendingAddonName, destination);
+                    } else {
+                        AddonTemplateBuilder.writeStarterAddon(pendingAddonName, destination);
+                    }
                 }
-                append("Created starter add-on: " + pendingAddonName + ".mcaddon");
+                append("Created " + (pendingScriptApiTest ? "Script API event test" : "starter")
+                        + " add-on: " + pendingAddonName + ".mcaddon");
             }
         } catch (Exception error) {
             append("ERROR: " + error.getMessage());
         } finally {
             pendingExport = null;
             pendingAddonName = null;
+            pendingScriptApiTest = false;
         }
+    }
+
+    private void promptCreateScriptApiTest() {
+        EditText nameInput = new EditText(this);
+        nameInput.setSingleLine(true);
+        nameInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        nameInput.setHint("Example: ASTRA Probe");
+        new AlertDialog.Builder(this)
+                .setTitle("Create Script API event test")
+                .setMessage("Creates a Behavior Pack with @minecraft/server "
+                        + ScriptApiTestAddonBuilder.SERVER_API_VERSION
+                        + " candidate dependency and event checks.")
+                .setView(nameInput)
+                .setNegativeButton("Cancel", (dialog, which) -> { })
+                .setPositiveButton("Save .mcaddon", (dialog, which) -> {
+                    try {
+                        pendingAddonName = AddonTemplateBuilder.normalizeDisplayName(
+                                nameInput.getText().toString());
+                        pendingScriptApiTest = true;
+                        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                        intent.addCategory(Intent.CATEGORY_OPENABLE);
+                        intent.setType("application/zip");
+                        intent.putExtra(Intent.EXTRA_TITLE,
+                                pendingAddonName + "-script-api-test.mcaddon");
+                        startActivityForResult(intent, REQUEST_CREATE_SCRIPT_API_TEST);
+                    } catch (java.io.IOException error) {
+                        pendingAddonName = null;
+                        pendingScriptApiTest = false;
+                        append("Invalid add-on name: " + error.getMessage());
+                    } catch (ActivityNotFoundException error) {
+                        pendingAddonName = null;
+                        pendingScriptApiTest = false;
+                        append("Save picker is unavailable on this device.");
+                    }
+                })
+                .show();
     }
 
     private void promptCreateAddon() {
