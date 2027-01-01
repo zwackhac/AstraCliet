@@ -17,7 +17,6 @@ import com.astra.launcher.packs.PackRepository;
 
 import java.io.FileInputStream;
 import java.io.InputStream;
-import java.util.Locale;
 
 /** Local Bedrock pack archive library and manifest inspector. */
 public final class PackManagerActivity extends Activity {
@@ -121,7 +120,7 @@ public final class PackManagerActivity extends Activity {
         try {
             if (requestCode == REQUEST_IMPORT) {
                 String name = displayName(uri);
-                if (!isSupportedArchiveName(name)) {
+                if (!PackArchiveName.isSupported(name)) {
                     append("Import failed: choose a .mcpack or .mcaddon archive.");
                     return;
                 }
@@ -145,12 +144,6 @@ public final class PackManagerActivity extends Activity {
         } finally {
             pendingExport = null;
         }
-    }
-
-    static boolean isSupportedArchiveName(String name) {
-        if (name == null) return false;
-        String lower = name.toLowerCase(Locale.ROOT);
-        return lower.endsWith(".mcpack") || lower.endsWith(".mcaddon");
     }
 
     private String displayName(Uri uri) {
