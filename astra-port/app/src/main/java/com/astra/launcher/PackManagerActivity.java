@@ -19,7 +19,6 @@ import android.widget.TextView;
 import com.astra.launcher.packs.PackRepository;
 import com.astra.launcher.packs.AddonTemplateBuilder;
 import com.astra.launcher.packs.ScriptApiTestAddonBuilder;
-import com.astra.launcher.packs.ScriptApiTestAddonBuilder;
 
 import java.io.FileInputStream;
 import java.io.InputStream;
@@ -30,13 +29,11 @@ public final class PackManagerActivity extends Activity {
     private static final int REQUEST_EXPORT = 5102;
     private static final int REQUEST_CREATE_ADDON = 5103;
     private static final int REQUEST_CREATE_SCRIPT_API_TEST = 5104;
-    private static final int REQUEST_CREATE_SCRIPT_API_TEST = 5104;
     private PackRepository repository;
     private LinearLayout list;
     private TextView log;
     private String pendingExport;
     private String pendingAddonName;
-    private boolean pendingScriptApiTest;
     private boolean pendingScriptApiTest;
 
     @Override
@@ -79,16 +76,6 @@ public final class PackManagerActivity extends Activity {
 
         TextView scriptApiNote = new TextView(this);
         scriptApiNote.setText("Runs inside Minecraft's add-on script runtime; it does not enable native ModPE hooks.");
-        scriptApiNote.setTextSize(11);
-        root.addView(scriptApiNote);
-
-        Button createScriptApiTestButton = new Button(this);
-        createScriptApiTestButton.setText("Create Script API event test");
-        createScriptApiTestButton.setOnClickListener(v -> promptCreateScriptApiTest());
-        root.addView(createScriptApiTestButton);
-
-        TextView scriptApiNote = new TextView(this);
-        scriptApiNote.setText("Test pack runs inside Minecraft's add-on script runtime; it does not enable native ModPE hooks.");
         scriptApiNote.setTextSize(11);
         root.addView(scriptApiNote);
 
