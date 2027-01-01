@@ -24,6 +24,12 @@ The exact members and availability depend on the installed `@minecraft/server` A
 - These are not native ModPE `modTick` callbacks.
 - Script API events run inside Minecraft's supported add-on scripting environment. An external companion app cannot subscribe to them merely by importing the TypeScript package.
 
+## API version note for the historical ASTRA target
+
+The Microsoft `@minecraft/server` module page currently lists stable `2.12.0` and a newer beta track; Microsoft's versioning guide explains that script-module semver is independent of the Minecraft product-version number. A community-maintained 26.70 release table associates stable `2.12.0` with Bedrock 26.70 and notes a measurement on Windows 1.26.71.1. That community measurement is not an official Microsoft compatibility guarantee and is not an Android-device test.
+
+Therefore ASTRA records `2.12.0` only as a **candidate stable baseline** for further add-on testing against 1.26.71.1. Do not treat this as proof that every catalogued event exists in that build, or that ASTRA's launcher runtime can subscribe to it. Confirm the exact API dependency in Minecraft and on the target Android device before calling an event compatible.
+
 ## ASTRA event registry model
 
 The Java `EventCapabilityRegistry` separates two facts:
