@@ -45,7 +45,7 @@ public final class AddonTemplateBuilder {
         }
     }
 
-    static String normalizeDisplayName(String value) throws IOException {
+    public static String normalizeDisplayName(String value) throws IOException {
         if (value == null) throw new IOException("Add-on name is required");
         String normalized = value.trim();
         if (normalized.isEmpty() || normalized.length() > 48
