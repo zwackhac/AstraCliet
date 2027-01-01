@@ -76,7 +76,7 @@ public final class EventCapabilityRegistry {
                 ReferenceState.NOT_VERIFIED,
                 RuntimeBoundary.NO_VERIFIED_MINECRAFT_GAME_EVENT_SOURCE,
                 description,
-                "https://github.com/zwackhac/AstraCliet/tree/port/astra-addon-builder/astra-port/PORTING");
+                "https://github.com/zwackhac/AstraCliet/blob/port/astra-addon-builder/astra-port/PORTING/MODPE_CALLBACK_STATUS.md");
     }
 
     private static final List<Capability> CAPABILITIES;
