@@ -171,7 +171,7 @@ public final class EventCapabilityRegistry {
             else if (capability.area == Area.LEGACY_MODPE) unverifiedLegacy++;
         }
         return "Reference catalog: " + stable + " stable and " + preRelease
-                + " pre-release Script API entries. Script API runs inside Minecraft's add-on "
+                + " pre-release API reference entries. Script API runs inside Minecraft's add-on "
                 + "runtime; ASTRA does not host it. Legacy ModPE callbacks not verified: "
                 + unverifiedLegacy + ".";
     }
