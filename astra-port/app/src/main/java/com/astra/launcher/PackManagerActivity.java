@@ -115,7 +115,15 @@ public final class PackManagerActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
+        if (resultCode != RESULT_OK || data == null || data.getData() == null) {
+            if (requestCode == REQUEST_EXPORT) {
+                pendingExport = null;
+                append("Export cancelled.");
+            } else if (requestCode == REQUEST_IMPORT) {
+                append("Import cancelled.");
+            }
+            return;
+        }
         Uri uri = data.getData();
         try {
             if (requestCode == REQUEST_IMPORT) {
