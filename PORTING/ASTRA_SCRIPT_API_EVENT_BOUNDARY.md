@@ -1,6 +1,6 @@
 # ASTRA Bedrock Script API Event Boundary
 
-Status: research/documentation only. This file does not claim that ASTRA currently hosts or hooks the Minecraft Script API.
+Status: research/catalog only. This document does not claim that ASTRA currently hosts or hooks the Minecraft Script API.
 
 ## Official API event groups
 
@@ -8,37 +8,42 @@ Microsoft documents four event collections:
 
 | Collection | Scope | Examples / notes |
 |---|---|---|
-| `world.beforeEvents` | World actions before they occur | `playerBreakBlock`, `playerInteractWithBlock`, `itemUse`. Before-event listeners have restrictions: gameplay-state mutation APIs generally cannot be called there. |
-| `world.afterEvents` | World actions after they occur | `playerJoin`, `playerLeave`, `playerPlaceBlock`, `playerInteractWithBlock`, inventory changes. |
-| `system.beforeEvents` | System lifecycle | Startup and shutdown signals. |
-| `system.afterEvents` | Script messaging | Receives `/scriptevent` messages. |
+| `world.beforeEvents` | World actions before they occur | `itemUse`, `playerBreakBlock`, `playerInteractWithBlock`, `playerInteractWithEntity`. Before-event listeners have restrictions: gameplay-state mutation APIs generally cannot be called there. |
+| `world.afterEvents` | World actions after they occur | `itemUse`, `playerJoin`, `playerLeave`, `playerPlaceBlock`, `playerSpawn`, `playerInteractWithBlock`, `playerInventoryItemChange`. |
+| `system.beforeEvents` | System lifecycle | `startup` and `shutdown`; `watchdogTerminate` is marked pre-release. |
+| `system.afterEvents` | Script messaging | `scriptEventReceive` receives `/scriptevent` messages. |
 
-The exact members and availability depend on the installed `@minecraft/server` API version and stable/experimental channel. Check the versioned reference and changelog before marking an individual event as supported. Some documented members are explicitly pre-release.
+Important stability detail: Microsoft marks `world.beforeEvents.playerPlaceBlock` as pre-release, while `world.afterEvents.playerPlaceBlock` is listed in the stable WorldAfterEvents reference. The registry keeps these as separate entries.
+
+The exact members and availability depend on the installed `@minecraft/server` API version and stable/experimental channel. Check the versioned reference and changelog before marking an individual event as available for a target Minecraft build.
 
 ## Tick and ModPE distinction
 
 - `system.currentTick` exposes the current Script API tick count.
-- `system.run` / `system.runInterval` schedule Script API callbacks.
-- These are not proof of a native ModPE `modTick` callback.
+- `system.run` and `system.runInterval` schedule callbacks in the Script API runtime.
+- These are not native ModPE `modTick` callbacks.
 - Script API events run inside Minecraft's supported add-on scripting environment. An external companion app cannot subscribe to them merely by importing the TypeScript package.
 
-## ASTRA capability rules
+## ASTRA event registry model
 
-Use explicit capability states:
+The Java `EventCapabilityRegistry` separates two facts:
 
-- `SUPPORTED`: verified implementation exists for the exact host and API version.
-- `UNAVAILABLE`: the host does not expose the capability.
-- `NOT_VERIFIED`: documentation or research exists, but no implementation/device evidence.
-- `PRE_RELEASE`: the referenced API member is marked pre-release; do not promise stable behavior.
+1. Reference state: `DOCUMENTED_STABLE`, `DOCUMENTED_PRE_RELEASE`, or `NOT_VERIFIED`.
+2. Runtime boundary: `MINECRAFT_ADDON_SCRIPT_RUNTIME_ONLY` or `NO_VERIFIED_MINECRAFT_GAME_EVENT_SOURCE`.
 
-Do not map Script API events directly to ModPE callbacks unless a separately reviewed adapter proves equivalent semantics, lifecycle, thread behavior, and version compatibility.
+A documented Microsoft event is not automatically an ASTRA feature. ASTRA does not currently host `@minecraft/server` in its launcher-side Rhino runtime.
+
+Legacy callbacks such as `modTick`, `newLevel`, `leaveGame`, `useItem`, `destroyBlock`, and `attackHook` remain `NOT_VERIFIED` because no exact, reviewed Minecraft game event source and callback mapping is connected.
+
+Do not map Script API events directly to ModPE callbacks unless a separately reviewed adapter proves equivalent semantics, lifecycle, thread behavior, argument mapping, and version compatibility.
 
 ## Current ASTRA status
 
-- Official Script API event reference: researched.
+- Official Script API event catalog: documented in code and tests.
+- Script Manager: displays the runtime boundary summary.
 - ASTRA-hosted `@minecraft/server` runtime: not implemented.
 - Native ModPE event source: not verified.
-- `modTick`, `newLevel`, `onItemUse` native compatibility: not verified.
+- Actual in-game event delivery: not implemented or device-verified.
 - No native patch or injection behavior is enabled by this documentation.
 
 ## Official references
@@ -46,4 +51,6 @@ Do not map Script API events directly to ModPE callbacks unless a separately rev
 - Working With Events: https://learn.microsoft.com/en-us/minecraft/creator/documents/scripting/events?view=minecraft-bedrock-stable
 - WorldBeforeEvents: https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/worldbeforeevents?view=minecraft-bedrock-stable
 - WorldAfterEvents: https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/worldafterevents?view=minecraft-bedrock-stable
-- System class: https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/System?view=minecraft-bedrock-stable
+- SystemBeforeEvents: https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/systembeforeevents?view=minecraft-bedrock-stable
+- SystemAfterEvents: https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/systemafterevents?view=minecraft-bedrock-stable
+- System: https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/system?view=minecraft-bedrock-stable
