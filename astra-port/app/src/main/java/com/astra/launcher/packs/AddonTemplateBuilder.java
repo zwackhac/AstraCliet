@@ -75,7 +75,7 @@ public final class AddonTemplateBuilder {
     }
 
     private static String jsonEscape(String value) {
-        return value.replace("\\\\", "\\\\\\\\").replace("\"", "\\\\"");
+        return value.replace("\\", "\\\\").replace("\"", "\\\"");
     }
 
     private static void addEntry(ZipOutputStream zip, String path, String value)
