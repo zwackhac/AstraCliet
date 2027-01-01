@@ -17,6 +17,7 @@ import com.astra.launcher.packs.PackRepository;
 
 import java.io.FileInputStream;
 import java.io.InputStream;
+import java.util.Locale;
 
 /** Local Bedrock pack archive library and manifest inspector. */
 public final class PackManagerActivity extends Activity {
@@ -91,7 +92,11 @@ public final class PackManagerActivity extends Activity {
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.setType("*/*");
-        startActivityForResult(intent, REQUEST_IMPORT);
+        try {
+            startActivityForResult(intent, REQUEST_IMPORT);
+        } catch (ActivityNotFoundException error) {
+            append("Import picker is unavailable on this device.");
+        }
     }
 
     private void exportPack(String fileName) {
@@ -100,7 +105,12 @@ public final class PackManagerActivity extends Activity {
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.setType("application/zip");
         intent.putExtra(Intent.EXTRA_TITLE, fileName);
-        startActivityForResult(intent, REQUEST_EXPORT);
+        try {
+            startActivityForResult(intent, REQUEST_EXPORT);
+        } catch (ActivityNotFoundException error) {
+            pendingExport = null;
+            append("Export destination picker is unavailable on this device.");
+        }
     }
 
     @Override
@@ -111,7 +121,7 @@ public final class PackManagerActivity extends Activity {
         try {
             if (requestCode == REQUEST_IMPORT) {
                 String name = displayName(uri);
-                if (name == null || !(name.endsWith(".mcpack") || name.endsWith(".mcaddon"))) {
+                if (!isSupportedArchiveName(name)) {
                     append("Import failed: choose a .mcpack or .mcaddon archive.");
                     return;
                 }
@@ -135,6 +145,12 @@ public final class PackManagerActivity extends Activity {
         } finally {
             pendingExport = null;
         }
+    }
+
+    static boolean isSupportedArchiveName(String name) {
+        if (name == null) return false;
+        String lower = name.toLowerCase(Locale.ROOT);
+        return lower.endsWith(".mcpack") || lower.endsWith(".mcaddon");
     }
 
     private String displayName(Uri uri) {
