@@ -13,6 +13,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import com.astra.launcher.compat.legacy.script.EventCapabilityRegistry;
 import com.astra.launcher.compat.legacy.script.ModPeRunner;
 import com.astra.launcher.compat.legacy.script.ScriptDescriptor;
 import com.astra.launcher.compat.legacy.script.ScriptRepository;
@@ -90,6 +91,11 @@ public final class ScriptManagerActivity extends Activity {
         runtimeStatus = new TextView(this);
         runtimeStatus.setTextSize(12);
         root.addView(runtimeStatus, new LinearLayout.LayoutParams(-1, -2));
+
+        TextView eventBoundary = new TextView(this);
+        eventBoundary.setTextSize(11);
+        eventBoundary.setText(EventCapabilityRegistry.launcherBoundarySummary());
+        root.addView(eventBoundary, new LinearLayout.LayoutParams(-1, -2));
 
         ScrollView scroll = new ScrollView(this);
         scriptList = new LinearLayout(this);
