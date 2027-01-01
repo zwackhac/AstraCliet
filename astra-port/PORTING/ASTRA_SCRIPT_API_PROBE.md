@@ -11,7 +11,7 @@ The Pack Manager action **Create Script API event test** writes a .mcaddon ZIP c
 
 The manifest declares a JavaScript script module with entry point scripts/main.js and dependency @minecraft/server version 2.12.0.
 
-**Compatibility warning:** 2.12.0 is a candidate dependency for testing, not a guarantee for every Bedrock version/device. The Microsoft module page currently documents 2.12.0 alongside a newer beta module and identifies the Minecraft product build context for the latest preview. ASTRA does not claim that 2.12.0 is installed or supported by a target Android build until the game accepts the pack and the callbacks are observed in-world.
+**Version basis:** Mojang's official Bedrock 26.70 changelog states that @minecraft/server 2.12.0 was released as stable. ASTRA uses 2.12.0 as the candidate baseline for the 1.26.71.1 target (the 26.71 hotfix line), but the generated pack still needs to be accepted and exercised by that exact Android game build. A manifest import or successful APK build is not evidence that the callbacks ran in-world.
 
 ## Event checks
 
