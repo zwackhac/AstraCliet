@@ -1,5 +1,7 @@
 package com.astra.launcher.packs;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
@@ -49,6 +51,24 @@ public final class ScriptApiTestAddonBuilderTest {
         assertTrue(paths.contains("BehaviorPack/scripts/main.js"));
         assertNotNull(manifest);
         assertNotNull(script);
+
+        JSONObject parsedManifest = new JSONObject(manifest);
+        assertEquals(2, parsedManifest.getInt("format_version"));
+        JSONObject header = parsedManifest.getJSONObject("header");
+        assertEquals("ASTRA Probe Script API Probe", header.getString("name"));
+        assertEquals(3, header.getJSONArray("min_engine_version").length());
+        JSONArray modules = parsedManifest.getJSONArray("modules");
+        assertEquals(1, modules.length());
+        JSONObject module = modules.getJSONObject(0);
+        assertEquals("script", module.getString("type"));
+        assertEquals("javascript", module.getString("language"));
+        assertEquals("scripts/main.js", module.getString("entry"));
+        JSONArray dependencies = parsedManifest.getJSONArray("dependencies");
+        assertEquals(1, dependencies.length());
+        assertEquals("@minecraft/server", dependencies.getJSONObject(0).getString("module_name"));
+        assertEquals(ScriptApiTestAddonBuilder.SERVER_API_VERSION,
+                dependencies.getJSONObject(0).getString("version"));
+
         assertTrue(manifest.contains("\"type\": \"script\""));
         assertTrue(manifest.contains("\"language\": \"javascript\""));
         assertTrue(manifest.contains("\"module_name\": \"@minecraft/server\""));
